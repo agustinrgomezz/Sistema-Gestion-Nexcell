@@ -29,6 +29,10 @@ public class VendedorController {
     private EntityManager em;
     private modelo.Usuario vendedorLogueado;
 
+    private static final boolean N8N_MODO_TEST = true;
+    private static final String N8N_BASE = "http://localhost:5678";
+    private static final String N8N_WEBHOOK_ID = "b2975ae8-d47e-4bcc-b359-e903b088b762";
+
     public VendedorController(VendedorUI vistaPrincipal, EntityManager em, modelo.Usuario vendedorLogueado) {
         this.vistaPrincipal = vistaPrincipal;
         this.em = em;

@@ -1,7 +1,28 @@
-fastapi
-uvicorn
-groq
-openai
-mysql-connector-python
-python-dotenv
-pydantic
+# Core FastAPI
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+
+# Database - SQLAlchemy 2.0 async
+sqlalchemy>=2.0.30
+greenlet>=3.0.0         # Requerido para SQLAlchemy asyncio
+asyncmy>=0.2.5          # MySQL async driver
+# asyncpg>=0.29.0      # PostgreSQL async driver (descomenta si usas PG)
+# aiosqlite>=0.19.0    # SQLite async (descomenta si usas SQLite)
+
+# LLM - OpenAI compatible (Groq, OpenAI, etc.)
+openai>=1.30.0
+groq>=0.11.0            # Cliente oficial Groq (opcional, openai funciona)
+
+# Config & Validation
+python-dotenv>=1.0.1
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+
+# Utilities
+structlog>=24.1.0       # Logging estructurado (para Iteración 4)
+python-json-logger>=2.0.7
+
+# Testing/Dev
+# pytest>=8.2.0
+# pytest-asyncio>=0.23.0
+# httpx>=0.27.0

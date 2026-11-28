@@ -1,20 +1,50 @@
-# Usamos una versión ligera y oficial de Python
-FROM python:3.11-slim
+# Multi-stage build para producción
+FROM python:3.11-slim as builder
 
-# Le decimos a Docker que trabaje en esta carpeta interna
+# Instalar dependencias de build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    default-libmysqlclient-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
-# Copiamos primero las dependencias (para optimizar caché)
+# Copiar requirements y código
 COPY requirements.txt .
+COPY nexcell_ai/ ./nexcell_ai/
 
-# Instalamos las librerías
-RUN pip install --no-cache-dir -r requirements.txt
+# Instalar en directorio aislado
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
-# Copiamos todo el resto de tu código limpio a la carpeta /app del contenedor
-COPY . .
 
-# Exponemos el puerto de FastAPI
+# --- Stage 2: Runtime ---
+FROM python:3.11-slim
+
+# Instalar runtime deps (libmysqlclient para asyncmy)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    default-libmysqlclient-dev \
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/bash app
+
+WORKDIR /app
+
+# Copiar dependencias instaladas
+COPY --from=builder /install /usr/local
+
+# Copiar código de la aplicación
+COPY --chown=app:app nexcell_ai/ ./nexcell_ai/
+
+# Cambiar a usuario no-root
+USER app
+
+# Exponer puerto
 EXPOSE 8000
 
-# El comando exacto para arrancar el servidor habilitando conexiones externas (0.0.0.0)
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+    CMD curl -f http://localhost:8000/api/v1/health || exit 1
+
+# Comando producción (sin reload)
+CMD ["uvicorn", "nexcell_ai.main:app", "--host", "0.0.0.0", "--port", "8000"]

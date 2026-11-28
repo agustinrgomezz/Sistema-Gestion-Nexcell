@@ -1,0 +1,24 @@
+# Dockerfile para desarrollo con hot-reload
+FROM python:3.11-slim
+
+# Instalar dependencias del sistema para mysqlclient/asyncmy
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    default-libmysqlclient-dev \
+    pkg-config \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copiar requirements primero (cache)
+COPY requirements.txt .
+
+# Instalar dependencias Python
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Exponer puerto
+EXPOSE 8000
+
+# Comando con reload (el código se monta via volume en docker-compose.dev.yml)
+CMD ["uvicorn", "nexcell_ai.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

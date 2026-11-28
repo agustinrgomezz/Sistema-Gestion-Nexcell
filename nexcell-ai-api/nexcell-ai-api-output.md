@@ -3,8 +3,8 @@
 ## 📊 Project Information
 
 - **Project Name**: `nexcell-ai-api`
-- **Generated On**: 2026-10-14 19:07:16 (America/Buenos_Aires / GMT-03:00)
-- **Total Files Processed**: 5932
+- **Generated On**: 2026-11-28 01:28:40 (America/Buenos_Aires / GMT-03:00)
+- **Total Files Processed**: 5961
 - **Export Tool**: Easy Whole Project to Single Text File for LLMs v1.1.0
 - **Tool Author**: Jota / José Guilherme Pandolfi
 
@@ -35,9 +35,41 @@
 │   │   ├── 📄 modelos.cpython-311.pyc (701 B)
 │   │   └── 📄 modelos.cpython-314.pyc (1.07 KB)
 │   └── 📄 modelos.py (137 B)
+├── 📁 nexcell_ai/
+│   ├── 📁 __pycache__/
+│   │   ├── 📄 __init__.cpython-310.pyc (282 B)
+│   │   ├── 📄 __init__.cpython-314.pyc (340 B)
+│   │   ├── 📄 agent.cpython-310.pyc (6.47 KB)
+│   │   ├── 📄 database.cpython-310.pyc (8.13 KB)
+│   │   ├── 📄 database.cpython-314.pyc (15.99 KB)
+│   │   └── 📄 main.cpython-310.pyc (2.73 KB)
+│   ├── 📁 api/
+│   │   ├── 📁 __pycache__/
+│   │   │   ├── 📄 __init__.cpython-310.pyc (222 B)
+│   │   │   └── 📄 routes.cpython-310.pyc (4.6 KB)
+│   │   ├── 📄 __init__.py (42 B)
+│   │   └── 📄 routes.py (4.36 KB)
+│   ├── 📁 tools/
+│   │   ├── 📁 __pycache__/
+│   │   │   ├── 📄 __init__.cpython-310.pyc (3.91 KB)
+│   │   │   ├── 📄 __init__.cpython-314.pyc (4.88 KB)
+│   │   │   ├── 📄 catalogo.cpython-310.pyc (4.61 KB)
+│   │   │   ├── 📄 catalogo.cpython-314.pyc (7.59 KB)
+│   │   │   ├── 📄 clientes.cpython-310.pyc (3.68 KB)
+│   │   │   ├── 📄 clientes.cpython-314.pyc (6.48 KB)
+│   │   │   ├── 📄 ventas.cpython-310.pyc (7.31 KB)
+│   │   │   └── 📄 ventas.cpython-314.pyc (11.96 KB)
+│   │   ├── 📄 __init__.py (7.87 KB)
+│   │   ├── 📄 catalogo.py (5.14 KB)
+│   │   ├── 📄 clientes.py (4.24 KB)
+│   │   └── 📄 ventas.py (9.24 KB)
+│   ├── 📄 __init__.py (98 B)
+│   ├── 📄 agent.py (10.42 KB)
+│   ├── 📄 database.py (8.04 KB)
+│   └── 📄 main.py (2.85 KB)
 ├── 📁 servicios/
 │   ├── 📁 __pycache__/
-│   │   ├── 📄 agente_llm.cpython-311.pyc (4.01 KB)
+│   │   ├── 📄 agente_llm.cpython-311.pyc (4 KB)
 │   │   ├── 📄 agente_llm.cpython-314.pyc (5.33 KB)
 │   │   └── 📄 herramientas_db.cpython-311.pyc (2.62 KB)
 │   ├── 📄 agente_llm.py (3.17 KB)
@@ -6500,10 +6532,13 @@
 │   │   └── 📄 uvicorn.exe (105.87 KB)
 │   └── 📄 pyvenv.cfg (355 B)
 ├── 📄 backup.sql (17 KB)
-├── 📄 docker-compose.yml (872 B)
-├── 📄 Dockerfile (629 B)
+├── 📄 docker-compose.dev.yml (806 B)
+├── 📄 docker-compose.yml (1.37 KB)
+├── 📄 Dockerfile (1.25 KB)
+├── 📄 Dockerfile.dev (661 B)
 ├── 📄 main.py (417 B)
-└── 📄 requirements.txt (79 B)
+├── 📄 requirements.txt (756 B)
+└── 📄 test_db.py (4.76 KB)
 ```
 
 ## 📑 Table of Contents
@@ -6512,6 +6547,16 @@
 
 - [📄 api/rutas.py](#📄-api-rutas-py)
 - [📄 core/modelos.py](#📄-core-modelos-py)
+- [📄 nexcell_ai/api/__init__.py](#📄-nexcell-ai-api-init-py)
+- [📄 nexcell_ai/api/routes.py](#📄-nexcell-ai-api-routes-py)
+- [📄 nexcell_ai/tools/__init__.py](#📄-nexcell-ai-tools-init-py)
+- [📄 nexcell_ai/tools/catalogo.py](#📄-nexcell-ai-tools-catalogo-py)
+- [📄 nexcell_ai/tools/clientes.py](#📄-nexcell-ai-tools-clientes-py)
+- [📄 nexcell_ai/tools/ventas.py](#📄-nexcell-ai-tools-ventas-py)
+- [📄 nexcell_ai/__init__.py](#📄-nexcell-ai-init-py)
+- [📄 nexcell_ai/agent.py](#📄-nexcell-ai-agent-py)
+- [📄 nexcell_ai/database.py](#📄-nexcell-ai-database-py)
+- [📄 nexcell_ai/main.py](#📄-nexcell-ai-main-py)
 - [📄 servicios/agente_llm.py](#📄-servicios-agente-llm-py)
 - [📄 servicios/herramientas_db.py](#📄-servicios-herramientas-db-py)
 - [📄 servicios/servicios.py](#📄-servicios-servicios-py)
@@ -9375,9 +9420,11 @@
 - [📄 venv/Scripts/deactivate.bat](#📄-venv-scripts-deactivate-bat)
 - [📄 venv/pyvenv.cfg](#📄-venv-pyvenv-cfg)
 - [📄 backup.sql](#📄-backup-sql)
+- [📄 docker-compose.dev.yml](#📄-docker-compose-dev-yml)
 - [📄 docker-compose.yml](#📄-docker-compose-yml)
 - [📄 main.py](#📄-main-py)
 - [📄 requirements.txt](#📄-requirements-txt)
+- [📄 test_db.py](#📄-test-db-py)
 
 ---
 
@@ -9385,18 +9432,18 @@
 
 | Metric | Count |
 |--------|-------|
-| Total Files | 5932 |
-| Total Directories | 552 |
-| Text Files | 2868 |
-| Binary Files | 3064 |
-| Total Size | 105.48 MB |
+| Total Files | 5961 |
+| Total Directories | 558 |
+| Text Files | 2880 |
+| Binary Files | 3081 |
+| Total Size | 105.62 MB |
 
 ### 📄 File Types Distribution
 
 | Extension | Count |
 |-----------|-------|
-| `.pyc` | 2820 |
-| `.py` | 2815 |
+| `.pyc` | 2836 |
+| `.py` | 2826 |
 | `no extension` | 144 |
 | `.typed` | 48 |
 | `.txt` | 29 |
@@ -9409,6 +9456,7 @@
 | `.APACHE` | 2 |
 | `.BSD` | 2 |
 | `.bat` | 2 |
+| `.yml` | 2 |
 | `.pem` | 1 |
 | `.rst` | 1 |
 | `.APACHE2` | 1 |
@@ -9417,7 +9465,7 @@
 | `.ps1` | 1 |
 | `.cfg` | 1 |
 | `.sql` | 1 |
-| `.yml` | 1 |
+| `.dev` | 1 |
 
 ## 💻 File Code Contents
 
@@ -9513,6 +9561,1705 @@ class PeticionChat(BaseModel):
 
 class RespuestaChat(BaseModel):
     respuesta: str
+```
+
+---
+
+## 🚫 Binary/Excluded Files
+
+The following files were not included in the text content:
+
+- `nexcell_ai/__pycache__/__init__.cpython-310.pyc`
+- `nexcell_ai/__pycache__/__init__.cpython-314.pyc`
+- `nexcell_ai/__pycache__/agent.cpython-310.pyc`
+- `nexcell_ai/__pycache__/database.cpython-310.pyc`
+- `nexcell_ai/__pycache__/database.cpython-314.pyc`
+- `nexcell_ai/__pycache__/main.cpython-310.pyc`
+
+## 🚫 Binary/Excluded Files
+
+The following files were not included in the text content:
+
+- `nexcell_ai/api/__pycache__/__init__.cpython-310.pyc`
+- `nexcell_ai/api/__pycache__/routes.cpython-310.pyc`
+
+### <a id="📄-nexcell-ai-api-init-py"></a>📄 `nexcell_ai/api/__init__.py`
+
+**File Info:**
+- **Size**: 42 B
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/api/__init__.py`
+- **Relative Path**: `nexcell_ai/api`
+- **Created**: 2026-11-27 23:34:39 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:34:39 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `5e1d42e9a181bb178ce147e0e8d84e85`
+- **SHA256**: `461381b5351480e0a4bbb51d34d6be5d287e1b0e74615edaf757f6ac0035a03f`
+- **Encoding**: ASCII
+
+**File code content:**
+
+```python
+"""
+API package para Nexcell AI Agent.
+"""
+```
+
+---
+
+### <a id="📄-nexcell-ai-api-routes-py"></a>📄 `nexcell_ai/api/routes.py`
+
+**File Info:**
+- **Size**: 4.36 KB
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/api/routes.py`
+- **Relative Path**: `nexcell_ai/api`
+- **Created**: 2026-11-27 23:33:23 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:33:23 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `fd6c67d713bb10f277f2179b56dd5719`
+- **SHA256**: `27f63fd427229ccbfdf48e9a8beab4320d41c56552cf1fa50131c6c1a093aafe`
+- **Encoding**: ASCII
+
+**File code content:**
+
+```python
+"""
+Endpoints API REST v1 para Nexcell AI Agent.
+"""
+import logging
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from nexcell_ai.agent import AgenteNexcell, get_agente
+from nexcell_ai.database import DatabaseManager, get_db_manager
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1", tags=["Nexcell AI Agent"])
+
+
+# --- Modelos Pydantic v2 ---
+
+class ChatRequest(BaseModel):
+    mensaje: str = Field(..., min_length=1, max_length=2000, description="Mensaje del usuario")
+
+class ChatResponse(BaseModel):
+    respuesta: str
+    conversation_id: str
+
+class HealthResponse(BaseModel):
+    healthy: bool
+    database: bool
+    llm: bool
+    model: str
+    database_error: Optional[str] = None
+    llm_error: Optional[str] = None
+
+class StatsResponse(BaseModel):
+    total_productos: int
+    productos_con_stock: int
+    categorias: int
+    total_clientes: int
+    total_ventas: int
+    ventas_ultimos_30_dias: int
+
+
+# --- Endpoints ---
+
+@router.post("/chat", response_model=ChatResponse)
+async def chat(
+    request: ChatRequest,
+    conversation_id: Optional[str] = Header(None, alias="X-Conversation-ID"),
+    agente: AgenteNexcell = Depends(get_agente)
+):
+    """
+    Endpoint principal de chat con Function Calling.
+
+    Headers:
+    - X-Conversation-ID: Opcional. Mantiene contexto entre requests.
+      Si no se proporciona, se genera uno basado en IP/cliente.
+    """
+    # Generar conversation_id si no viene
+    cid = conversation_id or "default"
+
+    logger.info(f"💬 Chat [{cid}]: {request.mensaje[:100]}...")
+
+    try:
+        respuesta = await agente.procesar_mensaje(request.mensaje, cid)
+        return ChatResponse(respuesta=respuesta, conversation_id=cid)
+
+    except Exception as e:
+        logger.error(f"Error en /chat: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error interno del servidor de IA")
+
+
+@router.get("/health", response_model=HealthResponse)
+async def health_check(agente: AgenteNexcell = Depends(get_agente)):
+    """
+    Health check completo: Base de Datos + LLM.
+    """
+    health = await agente.health_check()
+    return HealthResponse(**health)
+
+
+@router.get("/stats", response_model=StatsResponse)
+async def get_stats(db: DatabaseManager = Depends(get_db_manager)):
+    """
+    Estadísticas rápidas del catálogo y negocio.
+    """
+    try:
+        total_productos = await db.execute_scalar("SELECT COUNT(*) FROM productos WHERE estado = 1") or 0
+        productos_con_stock = await db.execute_scalar("SELECT COUNT(*) FROM productos WHERE estado = 1 AND stock > 0") or 0
+        categorias = await db.execute_scalar("SELECT COUNT(DISTINCT categoria) FROM productos WHERE estado = 1 AND categoria IS NOT NULL") or 0
+        total_clientes = await db.execute_scalar("SELECT COUNT(*) FROM clientes WHERE activo = 1") or 0
+        total_ventas = await db.execute_scalar("SELECT COUNT(*) FROM ventas") or 0
+        ventas_30d = await db.execute_scalar("SELECT COUNT(*) FROM ventas WHERE fecha >= DATE_SUB(NOW(), INTERVAL 30 DAY)") or 0
+
+        return StatsResponse(
+            total_productos=total_productos,
+            productos_con_stock=productos_con_stock,
+            categorias=categorias,
+            total_clientes=total_clientes,
+            total_ventas=total_ventas,
+            ventas_ultimos_30_dias=ventas_30d,
+        )
+    except Exception as e:
+        logger.error(f"Error en /stats: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error obteniendo estadísticas")
+
+
+@router.delete("/conversations/{conversation_id}")
+async def delete_conversation(
+    conversation_id: str,
+    agente: AgenteNexcell = Depends(get_agente)
+):
+    """
+    Limpia el historial de una conversación específica.
+    """
+    deleted = agente.limpiar_historial(conversation_id)
+    if deleted:
+        return {"message": f"Historial de conversación '{conversation_id}' eliminado"}
+    else:
+        raise HTTPException(status_code=404, detail="Conversación no encontrada")
+
+
+@router.get("/conversations/{conversation_id}")
+async def get_conversation(
+    conversation_id: str,
+    agente: AgenteNexcell = Depends(get_agente)
+):
+    """
+    Obtiene el historial de una conversación (sin system prompt).
+    """
+    history = agente.obtener_historial(conversation_id)
+    return {"conversation_id": conversation_id, "messages": history, "count": len(history)}
+```
+
+---
+
+## 🚫 Binary/Excluded Files
+
+The following files were not included in the text content:
+
+- `nexcell_ai/tools/__pycache__/__init__.cpython-310.pyc`
+- `nexcell_ai/tools/__pycache__/__init__.cpython-314.pyc`
+- `nexcell_ai/tools/__pycache__/catalogo.cpython-310.pyc`
+- `nexcell_ai/tools/__pycache__/catalogo.cpython-314.pyc`
+- `nexcell_ai/tools/__pycache__/clientes.cpython-310.pyc`
+- `nexcell_ai/tools/__pycache__/clientes.cpython-314.pyc`
+- `nexcell_ai/tools/__pycache__/ventas.cpython-310.pyc`
+- `nexcell_ai/tools/__pycache__/ventas.cpython-314.pyc`
+
+### <a id="📄-nexcell-ai-tools-init-py"></a>📄 `nexcell_ai/tools/__init__.py`
+
+**File Info:**
+- **Size**: 7.87 KB
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/tools/__init__.py`
+- **Relative Path**: `nexcell_ai/tools`
+- **Created**: 2026-11-27 23:31:45 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:31:45 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `5c56173368dd1909d1676dee5ada82e3`
+- **SHA256**: `a825713660db93c2ae07998e2c8ee44db04001a336a5c931441007dd4bf20ac7`
+- **Encoding**: UTF-8
+
+**File code content:**
+
+```python
+"""
+Registro centralizado de todas las tools disponibles para el LLM.
+Importa y expone: TODAS_LAS_TOOLS (lista OpenAI) + TOOL_FUNCTIONS (mapa nombre -> función async)
+"""
+from nexcell_ai.tools.catalogo import (
+    consultar_stock,
+    buscar_productos,
+    obtener_categorias,
+)
+from nexcell_ai.tools.clientes import (
+    buscar_cliente,
+    crear_cliente,
+)
+from nexcell_ai.tools.ventas import (
+    crear_venta,
+    consultar_historial_cliente,
+    obtener_estadisticas_ventas,
+)
+
+# Definiciones OpenAI Function Calling (type: function)
+TODAS_LAS_TOOLS = [
+    # 📦 CATÁLOGO
+    {
+        "type": "function",
+        "function": {
+            "name": "consultar_stock",
+            "description": "Consulta el stock y precio exacto de UN producto específico por nombre.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "nombre_producto": {
+                        "type": "string",
+                        "description": "Nombre exacto o parcial del producto (ej: 'iPhone 15 Pro Max', 'AirPods')."
+                    }
+                },
+                "required": ["nombre_producto"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "buscar_productos",
+            "description": "Búsqueda flexible de productos con múltiples filtros: categoría, marca, rango de precio, texto libre. Útil para 'busco algo...' o 'qué tienen de...'.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "categoria": {"type": "string", "description": "Filtrar por categoría (Smartphone, Auricular, Accesorio, Parlante, SmartWatch)"},
+                    "marca": {"type": "string", "description": "Filtrar por marca (Apple, Samsung, Xiaomi, Motorola, JBL)"},
+                    "precio_min": {"type": "number", "description": "Precio mínimo en pesos"},
+                    "precio_max": {"type": "number", "description": "Precio máximo en pesos"},
+                    "texto": {"type": "string", "description": "Búsqueda libre en nombre/descripción"},
+                    "solo_con_stock": {"type": "boolean", "description": "Solo productos con stock > 0 (default: true)"},
+                    "limite": {"type": "integer", "description": "Máximo resultados (default: 10, max: 50)"}
+                },
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "obtener_categorias",
+            "description": "Obtiene todas las categorías disponibles con conteo de productos por categoría.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
+        }
+    },
+    # 👥 CLIENTES
+    {
+        "type": "function",
+        "function": {
+            "name": "buscar_cliente",
+            "description": "Busca un cliente existente por DNI, nombre, email o teléfono. Útil antes de crear una venta.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "dni": {"type": "string", "description": "DNI del cliente (búsqueda exacta)"},
+                    "nombre": {"type": "string", "description": "Nombre o apellido parcial"},
+                    "email": {"type": "string", "description": "Email del cliente"},
+                    "telefono": {"type": "string", "description": "Teléfono del cliente"}
+                },
+                "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "crear_cliente",
+            "description": "Registra un nuevo cliente en la base de datos. Requiere DNI único.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "dni": {"type": "string", "description": "DNI único del cliente (obligatorio)"},
+                    "nombre": {"type": "string", "description": "Nombre del cliente (obligatorio)"},
+                    "apellido": {"type": "string", "description": "Apellido del cliente (obligatorio)"},
+                    "email": {"type": "string", "description": "Email del cliente"},
+                    "telefono": {"type": "string", "description": "Teléfono del cliente"},
+                    "calle": {"type": "string", "description": "Calle/dirección"},
+                    "altura": {"type": "string", "description": "Número/altura"},
+                    "ciudad": {"type": "string", "description": "Ciudad"},
+                    "provincia": {"type": "string", "description": "Provincia"},
+                    "fecha_nacimiento": {"type": "string", "description": "Fecha nacimiento YYYY-MM-DD"}
+                },
+                "required": ["dni", "nombre", "apellido"]
+            }
+        }
+    },
+    # 💰 VENTAS
+    {
+        "type": "function",
+        "function": {
+            "name": "crear_venta",
+            "description": "Registra una venta completa (valida stock, crea venta + detalle_ventas, actualiza stock). Transacción atómica.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "cliente_dni": {"type": "string", "description": "DNI del cliente (debe existir)"},
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "producto_id": {"type": "integer", "description": "ID del producto (obligatorio)"},
+                                "cantidad": {"type": "integer", "description": "Cantidad a vender (obligatorio)"}
+                            },
+                            "required": ["producto_id", "cantidad"]
+                        },
+                        "description": "Lista de items a vender",
+                        "minItems": 1
+                    },
+                    "usuario_id": {"type": "integer", "description": "ID del vendedor/usuario (opcional)"}
+                },
+                "required": ["cliente_dni", "items"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "consultar_historial_cliente",
+            "description": "Obtiene el historial de compras de un cliente por DNI.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "cliente_dni": {"type": "string", "description": "DNI del cliente"},
+                    "limite": {"type": "integer", "description": "Máximo ventas a retornar (default: 10)"}
+                },
+                "required": ["cliente_dni"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "obtener_estadisticas_ventas",
+            "description": "Obtiene estadísticas de ventas agrupadas por categoría, producto o día. Útil para reportes.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "periodo_dias": {"type": "integer", "description": "Período en días hacia atrás (default: 30)"},
+                    "agrupar_por": {"type": "string", "enum": ["categoria", "producto", "dia"], "description": "Agrupación: categoria, producto, dia (default: categoria)"}
+                },
+                "required": []
+            }
+        }
+    },
+]
+
+# Mapa nombre -> función async para despacho dinámico
+TOOL_FUNCTIONS = {
+    "consultar_stock": consultar_stock,
+    "buscar_productos": buscar_productos,
+    "obtener_categorias": obtener_categorias,
+    "buscar_cliente": buscar_cliente,
+    "crear_cliente": crear_cliente,
+    "crear_venta": crear_venta,
+    "consultar_historial_cliente": consultar_historial_cliente,
+    "obtener_estadisticas_ventas": obtener_estadisticas_ventas,
+}
+
+# Lista de nombres para validación rápida
+TOOL_NAMES = list(TOOL_FUNCTIONS.keys())
+```
+
+---
+
+### <a id="📄-nexcell-ai-tools-catalogo-py"></a>📄 `nexcell_ai/tools/catalogo.py`
+
+**File Info:**
+- **Size**: 5.14 KB
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/tools/catalogo.py`
+- **Relative Path**: `nexcell_ai/tools`
+- **Created**: 2026-11-27 23:32:01 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:32:01 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `3bfcd7cde3d788bc966cbcf252336902`
+- **SHA256**: `2513b5311922dc6564d7a65d93c573a8a10d8648a686616ef60317a766de177a`
+- **Encoding**: UTF-8
+
+**File code content:**
+
+```python
+"""
+Tools de catálogo: consultar_stock, buscar_productos, obtener_categorias.
+Todas usan el DatabaseManager global async.
+"""
+import json
+from typing import Optional
+
+from nexcell_ai.database import get_db_manager
+
+
+async def consultar_stock(nombre_producto: str) -> str:
+    """
+    Consulta stock y precio de UN producto específico por nombre exacto o parcial.
+    Retorna string formateado para el LLM.
+    """
+    db = await get_db_manager()
+
+    # Buscar por nombre (case-insensitive, partial match)
+    query = """
+        SELECT id, marca, nombre, precio, stock, categoria, descripcion
+        FROM productos
+        WHERE nombre LIKE :nombre AND estado = 1 AND stock > 0
+        ORDER BY
+            CASE WHEN LOWER(nombre) = LOWER(:nombre_exacto) THEN 0 ELSE 1 END,
+            nombre
+        LIMIT 5
+    """
+
+    resultados = await db.execute(query, {
+        "nombre": f"%{nombre_producto}%",
+        "nombre_exacto": nombre_producto
+    })
+
+    if not resultados:
+        return f"❌ No hay stock disponible para: '{nombre_producto}'."
+
+    if len(resultados) == 1:
+        p = resultados[0]
+        return (
+            f"✅ **{p['marca']} {p['nombre']}**\n"
+            f"   💰 Precio: ${p['precio']:,.0f}\n"
+            f"   📦 Stock: {p['stock']} unidades\n"
+            f"   🏷️ Categoría: {p['categoria'] or 'N/A'}\n"
+            f"   📝 {p['descripcion'] or 'Sin descripción'}"
+        )
+
+    # Múltiples resultados - listar resumido
+    lineas = [f"🔍 Encontré {len(resultados)} productos para '{nombre_producto}':\n"]
+    for p in resultados:
+        lineas.append(
+            f"  • **{p['marca']} {p['nombre']}** - ${p['precio']:,.0f} (Stock: {p['stock']})"
+        )
+    return "\n".join(lineas)
+
+
+async def buscar_productos(
+    categoria: Optional[str] = None,
+    marca: Optional[str] = None,
+    precio_min: Optional[float] = None,
+    precio_max: Optional[float] = None,
+    texto: Optional[str] = None,
+    solo_con_stock: bool = True,
+    limite: int = 10
+) -> str:
+    """
+    Búsqueda flexible de productos con múltiples filtros.
+    Retorna string formateado para el LLM.
+    """
+    db = await get_db_manager()
+
+    condiciones = ["estado = 1"]
+    params = {"limite": min(limite, 50)}
+
+    if solo_con_stock:
+        condiciones.append("stock > 0")
+
+    if categoria:
+        condiciones.append("categoria = :categoria")
+        params["categoria"] = categoria
+
+    if marca:
+        condiciones.append("marca = :marca")
+        params["marca"] = marca
+
+    if precio_min is not None:
+        condiciones.append("precio >= :precio_min")
+        params["precio_min"] = precio_min
+
+    if precio_max is not None:
+        condiciones.append("precio <= :precio_max")
+        params["precio_max"] = precio_max
+
+    if texto:
+        condiciones.append("(LOWER(nombre) LIKE :texto OR LOWER(descripcion) LIKE :texto)")
+        params["texto"] = f"%{texto.lower()}%"
+
+    where_clause = " AND ".join(condiciones)
+
+    query = f"""
+        SELECT id, marca, nombre, precio, stock, categoria, descripcion
+        FROM productos
+        WHERE {where_clause}
+        ORDER BY
+            CASE WHEN stock > 0 THEN 0 ELSE 1 END,
+            precio ASC
+        LIMIT :limite
+    """
+
+    resultados = await db.execute(query, params)
+
+    if not resultados:
+        filtros = []
+        if categoria: filtros.append(f"categoría={categoria}")
+        if marca: filtros.append(f"marca={marca}")
+        if precio_min: filtros.append(f"precio>={precio_min}")
+        if precio_max: filtros.append(f"precio<={precio_max}")
+        if texto: filtros.append(f"texto='{texto}'")
+        filtro_str = ", ".join(filtros) if filtros else "sin filtros"
+        return f"🔍 No se encontraron productos con: {filtro_str}."
+
+    # Formatear resultados
+    lineas = [f"🛍️ **{len(resultados)} producto(s) encontrado(s)**:\n"]
+    for p in resultados:
+        stock_icon = "✅" if p['stock'] > 0 else "❌"
+        lineas.append(
+            f"  {stock_icon} **{p['marca']} {p['nombre']}**\n"
+            f"      💰 ${p['precio']:,.0f} | 📦 Stock: {p['stock']} | 🏷️ {p['categoria'] or 'N/A'}"
+        )
+
+    return "\n".join(lineas)
+
+
+async def obtener_categorias() -> str:
+    """
+    Obtiene todas las categorías con conteo de productos y stock total.
+    """
+    db = await get_db_manager()
+
+    query = """
+        SELECT
+            categoria,
+            COUNT(*) as total_productos,
+            SUM(CASE WHEN stock > 0 THEN 1 ELSE 0 END) as con_stock,
+            SUM(stock) as stock_total,
+            MIN(precio) as precio_min,
+            MAX(precio) as precio_max
+        FROM productos
+        WHERE estado = 1 AND categoria IS NOT NULL
+        GROUP BY categoria
+        ORDER BY total_productos DESC
+    """
+
+    resultados = await db.execute(query)
+
+    if not resultados:
+        return "📭 No hay categorías registradas."
+
+    lineas = ["🏷️ **Categorías disponibles**:\n"]
+    for c in resultados:
+        lineas.append(
+            f"  • **{c['categoria']}**: {c['total_productos']} productos "
+            f"({c['con_stock']} con stock) | Stock total: {c['stock_total'] or 0} | "
+            f"Rango: ${c['precio_min']:,.0f} - ${c['precio_max']:,.0f}"
+        )
+
+    return "\n".join(lineas)
+```
+
+---
+
+### <a id="📄-nexcell-ai-tools-clientes-py"></a>📄 `nexcell_ai/tools/clientes.py`
+
+**File Info:**
+- **Size**: 4.24 KB
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/tools/clientes.py`
+- **Relative Path**: `nexcell_ai/tools`
+- **Created**: 2026-11-27 23:32:16 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:32:16 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `c9701eca48cb3224c47d8f6ba68d69c5`
+- **SHA256**: `110ea01ddfe4bfe049b468e3a71a89f210b4391db97a0d8aa5df95c7f59a8616`
+- **Encoding**: UTF-8
+
+**File code content:**
+
+```python
+"""
+Tools de clientes: buscar_cliente, crear_cliente.
+"""
+from typing import Optional
+
+from nexcell_ai.database import get_db_manager
+
+
+async def buscar_cliente(
+    dni: Optional[str] = None,
+    nombre: Optional[str] = None,
+    email: Optional[str] = None,
+    telefono: Optional[str] = None
+) -> str:
+    """
+    Busca un cliente existente por DNI (exacto), nombre (parcial), email o teléfono.
+    Al menos un parámetro es requerido.
+    """
+    if not any([dni, nombre, email, telefono]):
+        return "❌ Debe proporcionar al menos un criterio: dni, nombre, email o telefono."
+
+    db = await get_db_manager()
+
+    condiciones = ["activo = 1"]
+    params = {}
+
+    if dni:
+        condiciones.append("dni = :dni")
+        params["dni"] = dni
+
+    if nombre:
+        condiciones.append("(LOWER(nombre) LIKE :nombre OR LOWER(apellido) LIKE :nombre)")
+        params["nombre"] = f"%{nombre.lower()}%"
+
+    if email:
+        condiciones.append("email = :email")
+        params["email"] = email
+
+    if telefono:
+        condiciones.append("telefono = :telefono")
+        params["telefono"] = telefono
+
+    where_clause = " AND ".join(condiciones)
+
+    query = f"""
+        SELECT dni, nombre, apellido, email, telefono, calle, altura, ciudad, provincia, fecha_nacimiento, fecha_registro
+        FROM clientes
+        WHERE {where_clause}
+        ORDER BY
+            CASE WHEN dni = :dni_exacto THEN 0 ELSE 1 END,
+            nombre
+        LIMIT 10
+    """
+    if dni:
+        params["dni_exacto"] = dni
+
+    resultados = await db.execute(query, params)
+
+    if not resultados:
+        criterios = []
+        if dni: criterios.append(f"DNI={dni}")
+        if nombre: criterios.append(f"nombre~'{nombre}'")
+        if email: criterios.append(f"email={email}")
+        if telefono: criterios.append(f"tel={telefono}")
+        return f"🔍 No se encontró cliente con: {', '.join(criterios)}."
+
+    if len(resultados) == 1:
+        c = resultados[0]
+        direccion = ", ".join(filter(None, [
+            c.get('calle'), c.get('altura'), c.get('ciudad'), c.get('provincia')
+        ]))
+        return (
+            f"✅ **Cliente encontrado**:\n"
+            f"   🆔 DNI: {c['dni']}\n"
+            f"   👤 Nombre: {c['nombre']} {c['apellido']}\n"
+            f"   📧 Email: {c['email'] or 'N/A'}\n"
+            f"   📱 Tel: {c['telefono'] or 'N/A'}\n"
+            f"   📍 Dir: {direccion or 'N/A'}\n"
+            f"   📅 Registro: {c['fecha_registro'] or 'N/A'}"
+        )
+
+    lineas = [f"👥 **{len(resultados)} cliente(s) encontrado(s)**:\n"]
+    for c in resultados:
+        lineas.append(
+            f"  • **{c['nombre']} {c['apellido']}** (DNI: {c['dni']}) "
+            f"- 📧 {c['email'] or 'N/A'} - 📱 {c['telefono'] or 'N/A'}"
+        )
+    return "\n".join(lineas)
+
+
+async def crear_cliente(
+    dni: str,
+    nombre: str,
+    apellido: str,
+    email: Optional[str] = None,
+    telefono: Optional[str] = None,
+    calle: Optional[str] = None,
+    altura: Optional[str] = None,
+    ciudad: Optional[str] = None,
+    provincia: Optional[str] = None,
+    fecha_nacimiento: Optional[str] = None
+) -> str:
+    """
+    Registra un nuevo cliente. DNI debe ser único.
+    Retorna confirmación o error.
+    """
+    db = await get_db_manager()
+
+    # Verificar si ya existe
+    existente = await db.execute_one("SELECT dni FROM clientes WHERE dni = :dni", {"dni": dni})
+    if existente:
+        return f"❌ Ya existe un cliente con DNI {dni}."
+
+    # Insertar
+    query = """
+        INSERT INTO clientes (dni, nombre, apellido, email, telefono, calle, altura, ciudad, provincia, fecha_nacimiento, fecha_registro, activo)
+        VALUES (:dni, :nombre, :apellido, :email, :telefono, :calle, :altura, :ciudad, :provincia, :fecha_nacimiento, CURDATE(), 1)
+    """
+
+    params = {
+        "dni": dni,
+        "nombre": nombre,
+        "apellido": apellido,
+        "email": email,
+        "telefono": telefono,
+        "calle": calle,
+        "altura": altura,
+        "ciudad": ciudad,
+        "provincia": provincia,
+        "fecha_nacimiento": fecha_nacimiento,
+    }
+
+    try:
+        await db.execute_update(query, params)
+        return f"✅ Cliente **{nombre} {apellido}** (DNI: {dni}) registrado correctamente."
+    except Exception as e:
+        return f"❌ Error al registrar cliente: {str(e)}"
+```
+
+---
+
+### <a id="📄-nexcell-ai-tools-ventas-py"></a>📄 `nexcell_ai/tools/ventas.py`
+
+**File Info:**
+- **Size**: 9.24 KB
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/tools/ventas.py`
+- **Relative Path**: `nexcell_ai/tools`
+- **Created**: 2026-11-27 23:32:43 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:32:43 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `ee5537ba5521753b831c8f75f6f184a6`
+- **SHA256**: `52eeec75491f1f77b6d11fd83d1bd2b20d3a20707c36a8e7ea681f1aa1499541`
+- **Encoding**: UTF-8
+
+**File code content:**
+
+```python
+"""
+Tools de ventas: crear_venta (transacción atómica), consultar_historial_cliente, obtener_estadisticas_ventas.
+"""
+import json
+from typing import Optional, List, Dict, Any
+
+from nexcell_ai.database import get_db_manager
+
+
+async def crear_venta(
+    cliente_dni: str,
+    items: List[Dict[str, Any]],
+    usuario_id: Optional[int] = None
+) -> str:
+    """
+    Registra una venta completa en transacción atómica:
+    1. Valida que el cliente existe
+    2. Valida stock de cada producto
+    3. Crea venta + detalle_ventas
+    4. Actualiza stock de productos
+    Todo en una sola transacción (rollback si falla).
+    """
+    db = await get_db_manager()
+
+    # Validar cliente
+    cliente = await db.execute_one("SELECT dni, nombre, apellido FROM clientes WHERE dni = :dni AND activo = 1", {"dni": cliente_dni})
+    if not cliente:
+        return f"❌ Cliente con DNI {cliente_dni} no encontrado o inactivo."
+
+    # Validar items
+    if not items:
+        return "❌ La venta debe tener al menos un item."
+
+    # Validar usuario si se proporciona
+    if usuario_id:
+        usuario = await db.execute_one("SELECT id, nombre FROM usuarios WHERE id = :id AND estado = 1", {"id": usuario_id})
+        if not usuario:
+            return f"❌ Usuario vendedor ID {usuario_id} no encontrado o inactivo."
+
+    try:
+        async with db.session() as session:
+            # 1. Validar stock y obtener precios
+            items_validados = []
+            total_venta = 0.0
+
+            for item in items:
+                producto_id = item.get("producto_id")
+                cantidad = item.get("cantidad", 0)
+
+                if not producto_id or cantidad <= 0:
+                    raise ValueError(f"Item inválido: {item}")
+
+                # Lock fila de producto para evitar race conditions
+                prod = await session.execute(
+                    "SELECT id, nombre, precio, stock FROM productos WHERE id = :id AND estado = 1 FOR UPDATE",
+                    {"id": producto_id}
+                )
+                producto = prod.fetchone()
+
+                if not producto:
+                    raise ValueError(f"Producto ID {producto_id} no encontrado o inactivo.")
+
+                if producto.stock < cantidad:
+                    raise ValueError(f"Stock insuficiente para '{producto.nombre}': disponible {producto.stock}, solicitado {cantidad}")
+
+                subtotal = producto.precio * cantidad
+                total_venta += subtotal
+
+                items_validados.append({
+                    "producto_id": producto_id,
+                    "producto_nombre": producto.nombre,
+                    "precio_unitario": producto.precio,
+                    "cantidad": cantidad,
+                    "subtotal": subtotal,
+                })
+
+            # 2. Crear venta
+            venta_result = await session.execute(
+                "INSERT INTO ventas (cliente_dni, usuario_id, total, fecha) VALUES (:dni, :uid, :total, NOW())",
+                {"dni": cliente_dni, "uid": usuario_id, "total": total_venta}
+            )
+            venta_id = venta_result.lastrowid
+
+            # 3. Crear detalle_ventas y actualizar stock
+            for item in items_validados:
+                await session.execute(
+                    "INSERT INTO detalle_ventas (venta_id, producto_id, cantidad, subtotal) VALUES (:vid, :pid, :cant, :sub)",
+                    {"vid": venta_id, "pid": item["producto_id"], "cant": item["cantidad"], "sub": item["subtotal"]}
+                )
+
+                await session.execute(
+                    "UPDATE productos SET stock = stock - :cant, fecha_modificacion = NOW() WHERE id = :pid",
+                    {"cant": item["cantidad"], "pid": item["producto_id"]}
+                )
+
+            await session.commit()
+
+        # Formatear respuesta
+        lineas = [
+            f"✅ **Venta #{venta_id} registrada exitosamente**\n",
+            f"👤 Cliente: {cliente['nombre']} {cliente['apellido']} (DNI: {cliente_dni})",
+            f"💰 Total: ${total_venta:,.0f}",
+            f"\n📋 **Detalle:**"
+        ]
+        for item in items_validados:
+            lineas.append(
+                f"  • {item['cantidad']}x {item['producto_nombre']} @ ${item['precio_unitario']:,.0f} = ${item['subtotal']:,.0f}"
+            )
+
+        if usuario_id:
+            lineas.append(f"\n👨‍💼 Vendedor: {usuario.get('nombre', 'ID ' + str(usuario_id))}")
+
+        return "\n".join(lineas)
+
+    except ValueError as e:
+        return f"❌ {str(e)}"
+    except Exception as e:
+        return f"❌ Error al procesar venta: {str(e)}"
+
+
+async def consultar_historial_cliente(cliente_dni: str, limite: int = 10) -> str:
+    """
+    Obtiene historial de compras de un cliente.
+    """
+    db = await get_db_manager()
+
+    # Verificar cliente
+    cliente = await db.execute_one("SELECT dni, nombre, apellido FROM clientes WHERE dni = :dni AND activo = 1", {"dni": cliente_dni})
+    if not cliente:
+        return f"❌ Cliente con DNI {cliente_dni} no encontrado."
+
+    query = """
+        SELECT v.id, v.fecha, v.total, v.usuario_id, u.nombre as vendedor_nombre,
+               COUNT(dv.id) as items_count
+        FROM ventas v
+        LEFT JOIN usuarios u ON v.usuario_id = u.id
+        LEFT JOIN detalle_ventas dv ON v.id = dv.venta_id
+        WHERE v.cliente_dni = :dni
+        GROUP BY v.id
+        ORDER BY v.fecha DESC
+        LIMIT :limite
+    """
+
+    ventas = await db.execute(query, {"dni": cliente_dni, "limite": limite})
+
+    if not ventas:
+        return f"📭 El cliente {cliente['nombre']} {cliente['apellido']} no tiene compras registradas."
+
+    lineas = [f"📋 **Historial de {cliente['nombre']} {cliente['apellido']} (DNI: {cliente_dni})**:\n"]
+
+    for v in ventas:
+        fecha_str = v['fecha'].strftime("%Y-%m-%d %H:%M") if v['fecha'] else "N/A"
+        vendedor = v['vendedor_nombre'] or f"ID {v['usuario_id']}" if v['usuario_id'] else "N/A"
+        lineas.append(
+            f"  🧾 **Venta #{v['id']}** - {fecha_str}\n"
+            f"     💰 Total: ${v['total']:,.0f} | 📦 {v['items_count']} items | 👨‍💼 {vendedor}"
+        )
+
+    # Total histórico
+    total_hist = await db.execute_scalar(
+        "SELECT COALESCE(SUM(total), 0) FROM ventas WHERE cliente_dni = :dni",
+        {"dni": cliente_dni}
+    )
+    count_hist = await db.execute_scalar(
+        "SELECT COUNT(*) FROM ventas WHERE cliente_dni = :dni",
+        {"dni": cliente_dni}
+    )
+
+    lineas.append(f"\n📊 **Total histórico**: {count_hist} compras - ${total_hist:,.0f}")
+
+    return "\n".join(lineas)
+
+
+async def obtener_estadisticas_ventas(periodo_dias: int = 30, agrupar_por: str = "categoria") -> str:
+    """
+    Estadísticas de ventas agrupadas por categoría, producto o día.
+    """
+    db = await get_db_manager()
+
+    if agrupar_por not in ("categoria", "producto", "dia"):
+        agrupar_por = "categoria"
+
+    # Query base con filtro de fecha
+    fecha_filtro = f"v.fecha >= DATE_SUB(NOW(), INTERVAL {periodo_dias} DAY)"
+
+    if agrupar_por == "categoria":
+        query = f"""
+            SELECT
+                p.categoria as grupo,
+                COUNT(DISTINCT v.id) as num_ventas,
+                COUNT(dv.id) as items_vendidos,
+                SUM(dv.cantidad) as unidades,
+                SUM(dv.subtotal) as total_ventas
+            FROM ventas v
+            JOIN detalle_ventas dv ON v.id = dv.venta_id
+            JOIN productos p ON dv.producto_id = p.id
+            WHERE {fecha_filtro}
+            GROUP BY p.categoria
+            ORDER BY total_ventas DESC
+        """
+        label = "Categoría"
+
+    elif agrupar_por == "producto":
+        query = f"""
+            SELECT
+                CONCAT(p.marca, ' ', p.nombre) as grupo,
+                COUNT(DISTINCT v.id) as num_ventas,
+                SUM(dv.cantidad) as unidades,
+                SUM(dv.subtotal) as total_ventas
+            FROM ventas v
+            JOIN detalle_ventas dv ON v.id = dv.venta_id
+            JOIN productos p ON dv.producto_id = p.id
+            WHERE {fecha_filtro}
+            GROUP BY p.id, p.marca, p.nombre
+            ORDER BY total_ventas DESC
+            LIMIT 20
+        """
+        label = "Producto"
+
+    else:  # dia
+        query = f"""
+            SELECT
+                DATE(v.fecha) as grupo,
+                COUNT(DISTINCT v.id) as num_ventas,
+                COUNT(dv.id) as items_vendidos,
+                SUM(dv.subtotal) as total_ventas
+            FROM ventas v
+            JOIN detalle_ventas dv ON v.id = dv.venta_id
+            WHERE {fecha_filtro}
+            GROUP BY DATE(v.fecha)
+            ORDER BY grupo DESC
+        """
+        label = "Día"
+
+    resultados = await db.execute(query)
+
+    if not resultados:
+        return f"📭 No hay ventas en los últimos {periodo_dias} días."
+
+    lineas = [f"📊 **Estadísticas de ventas (últimos {periodo_dias} días) por {label}**:\n"]
+
+    total_general = 0
+    for r in resultados:
+        grupo = r['grupo'] or 'Sin categoría'
+        if agrupar_por == "dia" and hasattr(grupo, 'strftime'):
+            grupo = grupo.strftime("%Y-%m-%d")
+
+        total_general += r['total_ventas'] or 0
+        lineas.append(
+            f"  📌 **{grupo}**: {r['num_ventas']} ventas, "
+            f"{r.get('unidades', r.get('items_vendidos', 0))} unid., "
+            f"${r['total_ventas']:,.0f}"
+        )
+
+    lineas.append(f"\n💰 **Total período**: ${total_general:,.0f}")
+
+    return "\n".join(lineas)
+```
+
+---
+
+### <a id="📄-nexcell-ai-init-py"></a>📄 `nexcell_ai/__init__.py`
+
+**File Info:**
+- **Size**: 98 B
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/__init__.py`
+- **Relative Path**: `nexcell_ai`
+- **Created**: 2026-11-27 23:33:36 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:33:36 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `16f366e35efea42d1d2780dfc9ef63f2`
+- **SHA256**: `780c3b9418db53d3e567f8494c901acbf12db1c93ef74cbf3e2820beca52541f`
+- **Encoding**: ASCII
+
+**File code content:**
+
+```python
+"""
+Nexcell AI Agent v2 - Paquete principal.
+"""
+__version__ = "2.0.0"
+__author__ = "Nexcell Team"
+```
+
+---
+
+### <a id="📄-nexcell-ai-agent-py"></a>📄 `nexcell_ai/agent.py`
+
+**File Info:**
+- **Size**: 10.42 KB
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/agent.py`
+- **Relative Path**: `nexcell_ai`
+- **Created**: 2026-11-28 01:27:16 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-28 01:27:16 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `c41a17d33e7aaeb6d8fbc0ea54a37f0c`
+- **SHA256**: `0bf2f3b03384709bb94b2475cb33c57871e7cf6438a7fd2eccc78bc8153f83af`
+- **Encoding**: ASCII
+
+**File code content:**
+
+```python
+"""
+Agente Nexcell unificado - Async nativo con Function Calling.
+Combina lo mejor de agente.py (contexto) + agente_llm.py (tools).
+"""
+import json
+import logging
+import os
+from typing import Any, Dict, List, Optional
+
+from openai import AsyncOpenAI
+
+from nexcell_ai.database import get_db_manager
+from nexcell_ai.tools import TODAS_LAS_TOOLS, TOOL_FUNCTIONS, TOOL_NAMES
+
+logger = logging.getLogger(__name__)
+
+
+class AgenteNexcell:
+    """
+    Agente de ventas con Function Calling para Nexcell.
+    - Async nativo compatible con FastAPI
+    - Historial por conversation_id (header X-Conversation-ID)
+    - Limpieza automatica de historial (max 20 mensajes)
+    - Health check de BD y LLM
+    """
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        model: Optional[str] = None,
+        system_prompt: Optional[str] = None,
+    ):
+        self.api_key = api_key or os.getenv("GROQ_API_KEY")
+        self.base_url = base_url or "https://api.groq.com/openai/v1"
+        self.model = model or os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
+
+        if not self.api_key:
+            raise ValueError("GROQ_API_KEY es obligatorio")
+
+        self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
+
+        # Historiales por conversation_id (en memoria, para Iteración 3 pasar a BD/Redis)
+        self._conversations: Dict[str, List[Dict[str, Any]]] = {}
+
+        # Prompt sistema por defecto
+        self.default_system_prompt = system_prompt or (
+            "Eres el asistente virtual de ventas de Nexcell, un e-commerce de tecnología. "
+            "Tu objetivo es ayudar a los clientes a encontrar productos, consultar stock, "
+            "registrar ventas y gestionar clientes. "
+            "\n\n"
+            "REGLAS IMPORTANTES:\n"
+            "1. NO tienes el inventario en memoria. Para stock/precios DEBES usar tools.\n"
+            "2. Para registrar una venta USA 'crear_venta' (valida stock y actualiza BD).\n"
+            "3. Antes de crear venta, verifica cliente con 'buscar_cliente' o créalo con 'crear_cliente'.\n"
+            "4. Para búsquedas generales usa 'buscar_productos' con filtros.\n"
+            "5. Para stock exacto de un modelo usa 'consultar_stock'.\n"
+            "6. Para reportes usa 'obtener_estadisticas_ventas' o 'consultar_historial_cliente'.\n"
+            "7. Sé conciso, profesional y útil. Usa formato claro con emojis.\n"
+            "8. Si no sabes algo, di que no lo sabes y usa la tool apropiada."
+        )
+
+    def _get_history(self, conversation_id: str) -> List[Dict[str, Any]]:
+        """Obtiene o crea historial para conversation_id."""
+        if conversation_id not in self._conversations:
+            self._conversations[conversation_id] = [
+                {"role": "system", "content": self.default_system_prompt}
+            ]
+        return self._conversations[conversation_id]
+
+    def _clean_message(self, message: Dict[str, Any]) -> Dict[str, Any]:
+        """Limpia campos no soportados por Groq (audio, annotations, etc.)."""
+        # Solo mantener campos estándar de OpenAI chat completion
+        allowed_keys = {"role", "content", "tool_calls", "tool_call_id", "name"}
+        cleaned = {k: v for k, v in message.items() if k in allowed_keys}
+
+        # Si tiene tool_calls, limpiar cada uno
+        if "tool_calls" in cleaned and cleaned["tool_calls"]:
+            for tc in cleaned["tool_calls"]:
+                if isinstance(tc, dict):
+                    # tool_call solo permite: id, type, function
+                    tc_allowed = {"id", "type", "function"}
+                    tc_cleaned = {k: v for k, v in tc.items() if k in tc_allowed}
+                    if "function" in tc_cleaned and isinstance(tc_cleaned["function"], dict):
+                        # function solo permite: name, arguments
+                        func_allowed = {"name", "arguments"}
+                        tc_cleaned["function"] = {k: v for k, v in tc_cleaned["function"].items() if k in func_allowed}
+                    # Reemplazar en la lista
+                    idx = cleaned["tool_calls"].index(tc)
+                    cleaned["tool_calls"][idx] = tc_cleaned
+        return cleaned
+
+    def _trim_history(self, history: List[Dict[str, Any]], max_messages: int = 20) -> List[Dict[str, Any]]:
+        """Mantiene system prompt + últimos N mensajes (pares user/assistant)."""
+        if len(history) <= max_messages + 1:  # +1 por system
+            return history
+
+        system_msg = history[0]
+        recent = history[-(max_messages):]
+        return [system_msg] + recent
+
+    async def procesar_mensaje(
+        self,
+        mensaje: str,
+        conversation_id: str = "default"
+    ) -> str:
+        """
+        Procesa un mensaje del usuario y retorna la respuesta del agente.
+        Maneja function calling automáticamente.
+        """
+        history = self._get_history(conversation_id)
+        history.append({"role": "user", "content": mensaje})
+        history = self._trim_history(history)
+        self._conversations[conversation_id] = history
+
+        try:
+            # Primera llamada al LLM con tools
+            response = await self.client.chat.completions.create(
+                model=self.model,
+                messages=history,
+                tools=TODAS_LAS_TOOLS,
+                tool_choice="auto",
+                temperature=0.6,
+                max_tokens=800
+            )
+
+            message = response.choices[0].message
+            # Limpiar mensaje antes de guardar en historial
+            cleaned_message = self._clean_message(message.model_dump())
+            history.append(cleaned_message)
+            self._conversations[conversation_id] = history
+
+            # Si hay tool calls, ejecutarlos
+            if message.tool_calls:
+                for tool_call in message.tool_calls:
+                    tool_name = tool_call.function.name
+                    if tool_name not in TOOL_NAMES:
+                        logger.warning(f"Tool desconocida: {tool_name}")
+                        continue
+
+                    try:
+                        args = json.loads(tool_call.function.arguments)
+                        logger.info(f"🔧 Ejecutando tool: {tool_name}({args})")
+
+                        # Ejecutar función async
+                        func = TOOL_FUNCTIONS[tool_name]
+                        result = await func(**args)
+
+                        logger.info(f"✅ Tool {tool_name} completada")
+
+                        history.append({
+                            "role": "tool",
+                            "tool_call_id": tool_call.id,
+                            "name": tool_name,
+                            "content": result
+                        })
+
+                    except json.JSONDecodeError as e:
+                        logger.error(f"Error parseando args de {tool_name}: {e}")
+                        history.append({
+                            "role": "tool",
+                            "tool_call_id": tool_call.id,
+                            "name": tool_name,
+                            "content": f"Error: argumentos inválidos - {e}"
+                        })
+                    except Exception as e:
+                        logger.error(f"Error ejecutando {tool_name}: {e}")
+                        history.append({
+                            "role": "tool",
+                            "tool_call_id": tool_call.id,
+                            "name": tool_name,
+                            "content": f"Error ejecutando tool: {e}"
+                        })
+
+                # Segunda llamada para respuesta final con resultados de tools
+                self._conversations[conversation_id] = self._trim_history(history)
+
+                final_response = await self.client.chat.completions.create(
+                    model=self.model,
+                    messages=history,
+                    temperature=0.6,
+                    max_tokens=800
+                )
+
+                final_message = final_response.choices[0].message.content or ""
+                # Limpiar respuesta final
+                history.append(self._clean_message({"role": "assistant", "content": final_message}))
+                self._conversations[conversation_id] = self._trim_history(history)
+
+                return final_message
+
+            else:
+                # Respuesta directa sin tools
+                content = message.content or ""
+                history[-1] = self._clean_message({"role": "assistant", "content": content})
+                self._conversations[conversation_id] = self._trim_history(history)
+                return content
+
+        except Exception as e:
+            logger.error(f"Error en agente: {e}", exc_info=True)
+            return f"❌ Error procesando tu mensaje: {str(e)}"
+
+    def limpiar_historial(self, conversation_id: str) -> bool:
+        """Limpia el historial de una conversación específica."""
+        if conversation_id in self._conversations:
+            del self._conversations[conversation_id]
+            return True
+        return False
+
+    def obtener_historial(self, conversation_id: str) -> List[Dict[str, Any]]:
+        """Retorna el historial actual (sin el system prompt)."""
+        history = self._conversations.get(conversation_id, [])
+        return history[1:] if history else []  # Excluir system prompt
+
+    async def health_check(self) -> Dict[str, Any]:
+        """Verifica salud de BD y LLM."""
+        results = {"database": False, "llm": False, "model": self.model}
+
+        # Check BD
+        try:
+            db = await get_db_manager()
+            results["database"] = await db.health_check()
+        except Exception as e:
+            logger.error(f"Health check DB falló: {e}")
+            results["database_error"] = str(e)
+
+        # Check LLM (simple request)
+        try:
+            await self.client.chat.completions.create(
+                model=self.model,
+                messages=[{"role": "user", "content": "ping"}],
+                max_tokens=5
+            )
+            results["llm"] = True
+        except Exception as e:
+            logger.error(f"Health check LLM falló: {e}")
+            results["llm_error"] = str(e)
+
+        results["healthy"] = results["database"] and results["llm"]
+        return results
+
+
+# Instancia global para compatibilidad (se usa en routes.py)
+agente_global: Optional[AgenteNexcell] = None
+
+
+async def get_agente() -> AgenteNexcell:
+    """Dependency para FastAPI - retorna agente global."""
+    global agente_global
+    if agente_global is None:
+        agente_global = AgenteNexcell()
+    return agente_global
+```
+
+---
+
+### <a id="📄-nexcell-ai-database-py"></a>📄 `nexcell_ai/database.py`
+
+**File Info:**
+- **Size**: 8.04 KB
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/database.py`
+- **Relative Path**: `nexcell_ai`
+- **Created**: 2026-11-27 23:35:17 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:35:17 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `b0e504ebfbb819cd7bc8d840e479b113`
+- **SHA256**: `848a99c9b1317fe0cf37023fe7769c97e550c83647abc0445c260ed64d725a53`
+- **Encoding**: UTF-8
+
+**File code content:**
+
+```python
+"""
+Gestor de base de datos asíncrono con SQLAlchemy 2.0 + asyncmy.
+Compatible con MySQL, PostgreSQL y SQLite.
+"""
+import os
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Any, AsyncGenerator, Optional
+
+from sqlalchemy import text
+from sqlalchemy.engine import URL
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.pool import AsyncAdaptedQueuePool
+
+
+@dataclass(frozen=True)
+class DBConfig:
+    """Configuración de conexión a base de datos desde variables de entorno."""
+    dialect: str = "mysql"           # mysql, postgresql, sqlite
+    host: str = "localhost"
+    port: int = 3306
+    database: str = "nexcell_db"
+    user: str = "root"
+    password: str = ""
+    pool_size: int = 5
+    max_overflow: int = 10
+    pool_timeout: int = 30
+    pool_recycle: int = 3600
+
+    @classmethod
+    def from_env(cls) -> "DBConfig":
+        """Crea configuración desde variables de entorno.
+
+        Variables requeridas: DB_PASS (sin default por seguridad)
+        Variables opcionales: DB_DIALECT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_POOL_SIZE, DB_MAX_OVERFLOW
+        """
+        dialect = os.getenv("DB_DIALECT", "mysql")
+
+        # Validar password obligatorio
+        password = os.getenv("DB_PASS")
+        if not password:
+            raise ValueError("DB_PASS es obligatorio. Configúralo en .env")
+
+        return cls(
+            dialect=dialect,
+            host=os.getenv("DB_HOST", "localhost"),
+            port=int(os.getenv("DB_PORT", "3306" if dialect == "mysql" else "5432")),
+            database=os.getenv("DB_NAME", "nexcell_db"),
+            user=os.getenv("DB_USER", "root"),
+            password=password,
+            pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
+            max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "10")),
+            pool_timeout=int(os.getenv("DB_POOL_TIMEOUT", "30")),
+            pool_recycle=int(os.getenv("DB_POOL_RECYCLE", "3600")),
+        )
+
+    def build_url(self) -> URL:
+        """Construye URL de conexión SQLAlchemy según dialecto."""
+        if self.dialect == "sqlite":
+            return URL.create(
+                drivername="sqlite+aiosqlite",
+                database=self.database,
+            )
+
+        driver = "asyncmy" if self.dialect == "mysql" else "asyncpg"
+        return URL.create(
+            drivername=f"{self.dialect}+{driver}",
+            username=self.user,
+            password=self.password,
+            host=self.host,
+            port=self.port,
+            database=self.database,
+            query={"charset": "utf8mb4"} if self.dialect == "mysql" else {},
+        )
+
+
+class DatabaseManager:
+    """Gestor de pool de conexiones asíncrono con health checks."""
+
+    def __init__(self, config: DBConfig):
+        self.config = config
+        self._engine: Optional[AsyncEngine] = None
+        self._session_factory: Optional[async_sessionmaker[AsyncSession]] = None
+
+    async def connect(self) -> None:
+        """Inicializa engine y pool de conexiones."""
+        if self._engine is not None:
+            return
+
+        url = self.config.build_url()
+
+        # Configuración común del pool
+        pool_kwargs = {
+            "poolclass": AsyncAdaptedQueuePool,
+            "pool_size": self.config.pool_size,
+            "max_overflow": self.config.max_overflow,
+            "pool_timeout": self.config.pool_timeout,
+            "pool_recycle": self.config.pool_recycle,
+            "pool_pre_ping": True,  # Verifica conexión antes de usar
+        }
+
+        # SQLite no usa pool tradicional
+        if self.config.dialect == "sqlite":
+            pool_kwargs = {"poolclass": None}
+
+        self._engine = create_async_engine(url, **pool_kwargs)
+        self._session_factory = async_sessionmaker(
+            self._engine, expire_on_commit=False, class_=AsyncSession
+        )
+
+    async def disconnect(self) -> None:
+        """Cierra el pool de conexiones."""
+        if self._engine:
+            await self._engine.dispose()
+            self._engine = None
+            self._session_factory = None
+
+    @asynccontextmanager
+    async def session(self) -> AsyncGenerator[AsyncSession, None]:
+        """Context manager para sesión transaccional."""
+        if not self._session_factory:
+            await self.connect()
+        async with self._session_factory() as session:
+            try:
+                yield session
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                raise
+
+    async def execute(self, query: str, params: dict | None = None) -> list[dict[str, Any]]:
+        """Ejecuta SELECT y retorna lista de diccionarios."""
+        async with self.session() as session:
+            result = await session.execute(text(query), params or {})
+            return [dict(row._mapping) for row in result.fetchall()]
+
+    async def execute_scalar(self, query: str, params: dict | None = None) -> Any:
+        """Ejecuta query y retorna un valor escalar."""
+        async with self.session() as session:
+            result = await session.execute(text(query), params or {})
+            return result.scalar()
+
+    async def execute_one(self, query: str, params: dict | None = None) -> dict[str, Any] | None:
+        """Ejecuta SELECT y retorna una fila o None."""
+        async with self.session() as session:
+            result = await session.execute(text(query), params or {})
+            row = result.fetchone()
+            return dict(row._mapping) if row else None
+
+    async def execute_update(self, query: str, params: dict | None = None) -> int:
+        """Ejecuta INSERT/UPDATE/DELETE y retorna filas afectadas."""
+        async with self.session() as session:
+            result = await session.execute(text(query), params or {})
+            return result.rowcount
+
+    async def health_check(self) -> bool:
+        """Verifica conectividad a la BD."""
+        try:
+            async with self.session() as session:
+                await session.execute(text("SELECT 1"))
+            return True
+        except SQLAlchemyError:
+            return False
+
+    async def get_table_info(self, table_name: str) -> list[dict[str, Any]]:
+        """Obtiene información de columnas de una tabla."""
+        if self.config.dialect == "mysql":
+            query = """
+                SELECT COLUMN_NAME as name, DATA_TYPE as type, IS_NULLABLE as nullable,
+                       COLUMN_DEFAULT as default_val, COLUMN_KEY as key_type
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = :db AND TABLE_NAME = :table
+                ORDER BY ORDINAL_POSITION
+            """
+        elif self.config.dialect == "postgresql":
+            query = """
+                SELECT column_name as name, data_type as type, is_nullable as nullable,
+                       column_default as default_val,
+                       CASE WHEN column_name = ANY(
+                           SELECT a.attname FROM pg_index i
+                           JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+                           WHERE i.indrelid = :table::regclass AND i.indisprimary
+                       ) THEN 'PRI' ELSE '' END as key_type
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = :table
+                ORDER BY ordinal_position
+            """
+        else:
+            query = f"PRAGMA table_info({table_name})"
+
+        async with self.session() as session:
+            result = await session.execute(text(query), {"db": self.config.database, "table": table_name})
+            return [dict(row._mapping) for row in result.fetchall()]
+
+
+# Instancia global para compatibilidad (se inicializa en main.py lifespan)
+db_manager: Optional[DatabaseManager] = None
+
+
+async def get_db_manager() -> DatabaseManager:
+    """Dependency para FastAPI - retorna el manager global."""
+    global db_manager
+    if db_manager is None:
+        config = DBConfig.from_env()
+        db_manager = DatabaseManager(config)
+        await db_manager.connect()
+    return db_manager
+```
+
+---
+
+### <a id="📄-nexcell-ai-main-py"></a>📄 `nexcell_ai/main.py`
+
+**File Info:**
+- **Size**: 2.85 KB
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `nexcell_ai/main.py`
+- **Relative Path**: `nexcell_ai`
+- **Created**: 2026-11-27 23:33:33 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:33:33 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `9da7e2ace0756405320e0d9126edbfa9`
+- **SHA256**: `6973da2e00e4d23771f940e5d4a91b700a83f9335f59951b9a6b9d37a1db6c43`
+- **Encoding**: UTF-8
+
+**File code content:**
+
+```python
+"""
+Nexcell AI Agent - FastAPI Application v2
+Arquitectura modular async con Function Calling, multi-tools, health checks.
+"""
+import logging
+import os
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from nexcell_ai.api.routes import router as api_router
+from nexcell_ai.database import DatabaseManager, DBConfig, get_db_manager
+
+# Configurar logging estructurado
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger("nexcell_ai")
+
+# Variable global para DB manager
+_db_manager: DatabaseManager | None = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Gestión de ciclo de vida: startup y shutdown."""
+    global _db_manager
+
+    # --- STARTUP ---
+    logger.info("🚀 Iniciando Nexcell AI Agent v2...")
+
+    try:
+        # Inicializar pool de BD
+        config = DBConfig.from_env()
+        _db_manager = DatabaseManager(config)
+        await _db_manager.connect()
+        logger.info(f"✅ BD conectada: {config.dialect}://{config.host}:{config.port}/{config.database}")
+
+        # Verificar salud inicial
+        healthy = await _db_manager.health_check()
+        logger.info(f"🏥 Health check BD: {'OK' if healthy else 'FAIL'}")
+
+    except Exception as e:
+        logger.error(f"❌ Error en startup: {e}", exc_info=True)
+        # No fallar startup para permitir debug via /health
+
+    yield
+
+    # --- SHUTDOWN ---
+    logger.info("🛑 Apagando Nexcell AI Agent...")
+    if _db_manager:
+        await _db_manager.disconnect()
+        logger.info("✅ Pool de BD cerrado")
+
+
+app = FastAPI(
+    title="Nexcell AI Agent",
+    description="Microservicio de IA para gestión de inventario, ventas y clientes con Function Calling",
+    version="2.0.0",
+    lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+# CORS para integración con frontends
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # En producción: lista específica de dominios
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Incluir router API v1
+app.include_router(api_router)
+
+
+# Handler global de excepciones
+@app.exception_handler(Exception)
+async def global_exception_handler(request, exc):
+    logger.error(f"Unhandled error: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Error interno del servidor"}
+    )
+
+
+# Endpoint raíz
+@app.get("/")
+async def root():
+    return {
+        "name": "Nexcell AI Agent",
+        "version": "2.0.0",
+        "status": "running",
+        "docs": "/docs",
+        "health": "/api/v1/health",
+        "chat": "POST /api/v1/chat",
+    }
+
+
+# Para compatibilidad: exponer get_db_manager
+async def get_db() -> DatabaseManager:
+    return await get_db_manager()
 ```
 
 ---
@@ -631508,18 +633255,67 @@ UNLOCK TABLES;
 
 ---
 
+### <a id="📄-docker-compose-dev-yml"></a>📄 `docker-compose.dev.yml`
+
+**File Info:**
+- **Size**: 806 B
+- **Extension**: `.yml`
+- **Language**: `yaml`
+- **Location**: `docker-compose.dev.yml`
+- **Relative Path**: `root`
+- **Created**: 2026-11-28 01:06:54 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-28 01:06:54 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `255360c86c403c56ba6cdd63b5e5ba2f`
+- **SHA256**: `aeed81082df9c66a8a69ba209bbf231752b989ca341c41e58307cccd602eba8d`
+- **Encoding**: UTF-8
+
+**File code content:**
+
+```yaml
+version: '3.8'
+
+# Override para desarrollo: hot-reload, volúmenes de código, puertos locales
+services:
+  db:
+    ports:
+      - "3308:3306"  # Puerto local diferente para no chocar con MySQL local (3307)
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: nexcell-ai-api-dev
+    environment:
+      - ENVIRONMENT=development
+      - LOG_LEVEL=DEBUG
+      - DB_HOST=host.docker.internal
+      - DB_PORT=3307
+    volumes:
+      - ./nexcell_ai:/app/nexcell_ai:ro  # Código read-only para hot-reload
+    command: ["uvicorn", "nexcell_ai.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    develop:
+      watch:
+        - action: sync
+          path: ./nexcell_ai
+          target: /app/nexcell_ai
+        - action: rebuild
+          path: ./requirements.txt
+```
+
+---
+
 ### <a id="📄-docker-compose-yml"></a>📄 `docker-compose.yml`
 
 **File Info:**
-- **Size**: 872 B
+- **Size**: 1.37 KB
 - **Extension**: `.yml`
 - **Language**: `yaml`
 - **Location**: `docker-compose.yml`
 - **Relative Path**: `root`
-- **Created**: 2026-10-12 00:09:03 (America/Buenos_Aires / GMT-03:00)
-- **Modified**: 2026-10-12 00:54:00 (America/Buenos_Aires / GMT-03:00)
-- **MD5**: `1387be59a430f4b73707d96237047ede`
-- **SHA256**: `9d80320d61adc1dd856f8ef90bb21ad8e252b4b57ed8a5bb71bfca396de89b94`
+- **Created**: 2026-11-28 00:26:55 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-28 00:26:55 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `5013f515a04b5327ff61d201ce85fad7`
+- **SHA256**: `6526bd545efe9089bd6bdc790d32428faefd28bd8098d8ea3e41641d84553106`
 - **Encoding**: ASCII
 
 **File code content:**
@@ -631528,39 +633324,58 @@ UNLOCK TABLES;
 version: '3.8'
 
 services:
-  # 1. El contenedor de la Base de Datos
   db:
     image: mysql:8.0
     container_name: nexcell-mysql
-    restart: always
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASS:-""}
-      MYSQL_DATABASE: ${DB_NAME:-"nexcell_db"}
+      MYSQL_ROOT_PASSWORD: "${DB_PASS}"
+      MYSQL_DATABASE: "${DB_NAME:-nexcell_db}"
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
     ports:
-      - "3308:3306"
+      - "3306:3306"
     volumes:
       - nexcell_db_data:/var/lib/mysql
+      - ./backup.sql:/docker-entrypoint-initdb.d/backup.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$DB_PASS"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    command: --default-authentication-plugin=mysql_native_password
 
-  # 2. El contenedor del microservicio de IA
   api:
-    build: .
-    container_name: nexcell-ia-agent
-    restart: always
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexcell-ai-api
+    restart: unless-stopped
     ports:
       - "8000:8000"
-    volumes:
-      - .:/app
     environment:
       - GROQ_API_KEY=${GROQ_API_KEY}
-      - DB_HOST=db  
-      - DB_USER=root
-      - DB_PASS=${DB_PASS:-"Amir11022013"}
-      - DB_NAME=${DB_NAME:-"nexcell_db"}
+      - DB_HOST=db
       - DB_PORT=3306
+      - DB_USER=root
+      - DB_PASS=${DB_PASS}
+      - DB_NAME=${DB_NAME:-nexcell_db}
+      - DB_DIALECT=mysql
+      - DB_POOL_SIZE=5
+      - DB_MAX_OVERFLOW=10
+      - ENVIRONMENT=production
+      - LOG_LEVEL=INFO
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
 
-# Se define el volumen global para no perder datos de la BD
 volumes:
   nexcell_db_data:
 ```
@@ -631606,27 +633421,232 @@ app.include_router(rutas_chat)
 ### <a id="📄-requirements-txt"></a>📄 `requirements.txt`
 
 **File Info:**
-- **Size**: 79 B
+- **Size**: 756 B
 - **Extension**: `.txt`
 - **Language**: `text`
 - **Location**: `requirements.txt`
 - **Relative Path**: `root`
-- **Created**: 2026-10-12 00:02:37 (America/Buenos_Aires / GMT-03:00)
-- **Modified**: 2026-10-12 00:48:42 (America/Buenos_Aires / GMT-03:00)
-- **MD5**: `27da4582072a297ff10e0b4ce1ac0212`
-- **SHA256**: `2485a4f7672e2cade05a50bdf5d848e87052324db6b34cbee7ed41d5cb6c5678`
-- **Encoding**: ASCII
+- **Created**: 2026-11-28 01:11:27 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-28 01:11:27 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `ce6c94a3fe1d03c1e17be8c12f6f6542`
+- **SHA256**: `92c8263fd8833ea062072100fbbd183c39cfe21eb3adbbd4b3e2717fc79ca9c3`
+- **Encoding**: UTF-8
 
 **File code content:**
 
 ```text
-fastapi
-uvicorn
-groq
-openai
-mysql-connector-python
-python-dotenv
-pydantic
+# Core FastAPI
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+
+# Database - SQLAlchemy 2.0 async
+sqlalchemy>=2.0.30
+greenlet>=3.0.0         # Requerido para SQLAlchemy asyncio
+asyncmy>=0.2.5          # MySQL async driver
+# asyncpg>=0.29.0      # PostgreSQL async driver (descomenta si usas PG)
+# aiosqlite>=0.19.0    # SQLite async (descomenta si usas SQLite)
+
+# LLM - OpenAI compatible (Groq, OpenAI, etc.)
+openai>=1.30.0
+groq>=0.11.0            # Cliente oficial Groq (opcional, openai funciona)
+
+# Config & Validation
+python-dotenv>=1.0.1
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+
+# Utilities
+structlog>=24.1.0       # Logging estructurado (para Iteración 4)
+python-json-logger>=2.0.7
+
+# Testing/Dev
+# pytest>=8.2.0
+# pytest-asyncio>=0.23.0
+# httpx>=0.27.0
+```
+
+---
+
+### <a id="📄-test-db-py"></a>📄 `test_db.py`
+
+**File Info:**
+- **Size**: 4.76 KB
+- **Extension**: `.py`
+- **Language**: `python`
+- **Location**: `test_db.py`
+- **Relative Path**: `root`
+- **Created**: 2026-11-27 23:34:28 (America/Buenos_Aires / GMT-03:00)
+- **Modified**: 2026-11-27 23:34:28 (America/Buenos_Aires / GMT-03:00)
+- **MD5**: `5aee545fed49cc66a693f8c540f39a6d`
+- **SHA256**: `631f5d283cc9a9360bd163ccfe71144c26260d17be810262ecc6601122603704`
+- **Encoding**: UTF-8
+
+**File code content:**
+
+```python
+"""
+Script de prueba para verificar BD y tools.
+Uso: python test_db.py
+"""
+import asyncio
+import os
+import sys
+
+# Cargar .env si existe
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+# Agregar path para imports
+sys.path.insert(0, os.path.dirname(__file__))
+
+from nexcell_ai.database import DatabaseManager, DBConfig
+from nexcell_ai.tools.catalogo import consultar_stock, buscar_productos, obtener_categorias
+from nexcell_ai.tools.ventas import consultar_historial_cliente, obtener_estadisticas_ventas
+from nexcell_ai.tools.clientes import buscar_cliente, crear_cliente
+
+
+async def test_database():
+    """Test conexión y queries básicas."""
+    print("🔌 Probando conexión a BD...")
+
+    config = DBConfig.from_env()
+    db = DatabaseManager(config)
+
+    try:
+        await db.connect()
+        print(f"✅ Conectado a {config.dialect}://{config.host}:{config.port}/{config.database}")
+
+        # Test health check
+        healthy = await db.health_check()
+        print(f"🏥 Health check: {'OK' if healthy else 'FAIL'}")
+
+        # Test queries básicas
+        total = await db.execute_scalar("SELECT COUNT(*) FROM productos WHERE estado = 1")
+        print(f"📦 Total productos (estado=1): {total}")
+
+        con_stock = await db.execute_scalar("SELECT COUNT(*) FROM productos WHERE estado = 1 AND stock > 0")
+        print(f"📦 Productos con stock: {con_stock}")
+
+        # Test table info
+        columns = await db.get_table_info("productos")
+        print(f"📋 Columnas productos: {[c['name'] for c in columns]}")
+
+        return True
+
+    except Exception as e:
+        print(f"❌ Error BD: {e}")
+        return False
+    finally:
+        await db.disconnect()
+
+
+async def test_tools_catalogo():
+    """Test tools de catálogo."""
+    print("\n🛍️ Probando tools de catálogo...")
+
+    try:
+        # Consultar stock específico
+        result = await consultar_stock("iPhone 15 Pro Max")
+        print(f"📱 consultar_stock('iPhone 15 Pro Max'):\n{result[:200]}...")
+
+        # Buscar productos con filtros
+        result = await buscar_productos(categoria="Smartphone", precio_max=500000, limite=5)
+        print(f"🔍 buscar_productos(categoria=Smartphone, precio_max=500000):\n{result[:200]}...")
+
+        # Categorías
+        result = await obtener_categorias()
+        print(f"🏷️ obtener_categorias():\n{result}")
+
+        return True
+    except Exception as e:
+        print(f"❌ Error tools catálogo: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
+
+
+async def test_tools_clientes():
+    """Test tools de clientes."""
+    print("\n👥 Probando tools de clientes...")
+
+    try:
+        # Buscar cliente existente (del backup.sql)
+        result = await buscar_cliente(dni="29876543")
+        print(f"🔍 buscar_cliente(dni=29876543):\n{result}")
+
+        # Crear cliente de prueba
+        dni_test = "99999999"
+        result = await crear_cliente(
+            dni=dni_test,
+            nombre="Test",
+            apellido="Usuario",
+            email="test@ejemplo.com",
+            telefono="1111111111",
+        )
+        print(f"➕ crear_cliente: {result}")
+
+        return True
+    except Exception as e:
+        print(f"❌ Error tools clientes: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
+
+
+async def test_tools_ventas():
+    """Test tools de ventas."""
+    print("\n💰 Probando tools de ventas...")
+
+    try:
+        # Estadísticas
+        result = await obtener_estadisticas_ventas(periodo_dias=30, agrupar_por="categoria")
+        print(f"📊 obtener_estadisticas_ventas:\n{result}")
+
+        # Historial cliente (usar DNI del backup)
+        result = await consultar_historial_cliente(cliente_dni="29876543", limite=5)
+        print(f"📋 consultar_historial_cliente:\n{result}")
+
+        return True
+    except Exception as e:
+        print(f"❌ Error tools ventas: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
+
+
+async def main():
+    """Ejecuta todos los tests."""
+    print("=" * 50)
+    print("🧪 TESTS NEXCELL AI AGENT v2")
+    print("=" * 50)
+
+    # Verificar variables de entorno críticas
+    required = ["GROQ_API_KEY", "DB_PASS"]
+    missing = [v for v in required if not os.getenv(v)]
+    if missing:
+        print(f"⚠️ Variables de entorno faltantes: {missing}")
+        print("   Copia .env.example a .env y completa los valores")
+        return
+
+    all_ok = True
+    all_ok &= await test_database()
+    all_ok &= await test_tools_catalogo()
+    all_ok &= await test_tools_clientes()
+    all_ok &= await test_tools_ventas()
+
+    print("\n" + "=" * 50)
+    if all_ok:
+        print("✅ TODOS LOS TESTS PASARON")
+    else:
+        print("❌ ALGUNOS TESTS FALLARON")
+    print("=" * 50)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 ```
 
 ---
@@ -631636,4 +633656,5 @@ pydantic
 The following files were not included in the text content:
 
 - `Dockerfile`
+- `Dockerfile.dev`
 
