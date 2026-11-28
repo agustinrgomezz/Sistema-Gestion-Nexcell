@@ -1,0 +1,28 @@
+version: '3.8'
+
+# Override para desarrollo: hot-reload, volúmenes de código, puertos locales
+services:
+  db:
+    ports:
+      - "3308:3306"  # Puerto local diferente para no chocar con MySQL local (3307)
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: nexcell-ai-api-dev
+    environment:
+      - ENVIRONMENT=development
+      - LOG_LEVEL=DEBUG
+      - DB_HOST=host.docker.internal
+      - DB_PORT=3307
+    volumes:
+      - ./nexcell_ai:/app/nexcell_ai:ro  # Código read-only para hot-reload
+    command: ["uvicorn", "nexcell_ai.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    develop:
+      watch:
+        - action: sync
+          path: ./nexcell_ai
+          target: /app/nexcell_ai
+        - action: rebuild
+          path: ./requirements.txt

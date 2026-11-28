@@ -4,32 +4,54 @@ services:
   db:
     image: mysql:8.0
     container_name: nexcell-mysql
-    restart: always
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASS:?Error: falta definir DB_PASS en el .env}
-      MYSQL_DATABASE: ${DB_NAME:-"nexcell_db"}
+      MYSQL_ROOT_PASSWORD: "${DB_PASS}"
+      MYSQL_DATABASE: "${DB_NAME:-nexcell_db}"
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
     ports:
-      - "3308:3306"
+      - "3306:3306"
     volumes:
       - nexcell_db_data:/var/lib/mysql
+      - ./backup.sql:/docker-entrypoint-initdb.d/backup.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$DB_PASS"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    command: --default-authentication-plugin=mysql_native_password
 
   api:
-    build: .
-    container_name: nexcell-ia-agent
-    restart: always
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexcell-ai-api
+    restart: unless-stopped
     ports:
       - "8000:8000"
-    volumes:
-      - .:/app
     environment:
-      - GROQ_API_KEY=${GROQ_API_KEY:?Error: falta definir GROQ_API_KEY en el .env}
+      - GROQ_API_KEY=${GROQ_API_KEY}
       - DB_HOST=db
-      - DB_USER=root
-      - DB_PASS=${DB_PASS:?Error: falta definir DB_PASS en el .env}
-      - DB_NAME=${DB_NAME:-"nexcell_db"}
       - DB_PORT=3306
+      - DB_USER=root
+      - DB_PASS=${DB_PASS}
+      - DB_NAME=${DB_NAME:-nexcell_db}
+      - DB_DIALECT=mysql
+      - DB_POOL_SIZE=5
+      - DB_MAX_OVERFLOW=10
+      - ENVIRONMENT=production
+      - LOG_LEVEL=INFO
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
 
 volumes:
   nexcell_db_data:
