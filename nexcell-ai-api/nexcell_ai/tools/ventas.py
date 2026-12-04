@@ -8,6 +8,7 @@ from typing import Optional, List, Dict, Any
 from sqlalchemy import text
 
 from nexcell_ai.database import get_db_manager
+from nexcell_ai.webhooks import notify_n8n_venta_creada
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +106,22 @@ async def crear_venta(
                 )
                 if actualizado.rowcount != 1:
                     raise ValueError(f"Stock insuficiente para '{item['producto_nombre']}'.")
+
+        # La venta ya está confirmada: un fallo del aviso no debe reportarla como error
+        try:
+            await notify_n8n_venta_creada({
+                "venta_id": venta_id,
+                "cliente_dni": cliente_dni,
+                "cliente_nombre": f"{cliente['nombre']} {cliente['apellido']}",
+                "total": float(total_venta),
+                "items": [
+                    {"producto_id": i["producto_id"], "nombre": i["producto_nombre"], "cantidad": i["cantidad"]}
+                    for i in items_validados
+                ],
+                "usuario_id": usuario_id,
+            })
+        except Exception:
+            logger.exception("No se pudo notificar la venta a n8n")
 
         # Formatear respuesta
         lineas = [

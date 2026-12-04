@@ -76,7 +76,7 @@ public class BackupController {
             writerPs.write("$archivo = \"$carpeta\\backup_auto_$fecha.sql\"\n\n");
 
             writerPs.write("$env:MYSQL_PWD = $env:NEXCELL_DB_PASS\n");
-            writerPs.write(String.format("& \"%s\" -h 127.0.0.1 -P 3307 -u %s %s -r $archivo\n",
+            writerPs.write(String.format("& \"%s\" -h 127.0.0.1 -P 3307 -u %s --routines %s -r $archivo\n",
                 CMD_MYSQLDUMP, DB_USER, DB_NAME));
             writerPs.close();
 
@@ -129,6 +129,7 @@ public class BackupController {
             comando.add("-u");
             comando.add(DB_USER);
 
+            comando.add("--routines");
             comando.add(DB_NAME);
             comando.add("-r");
             comando.add(ruta);

@@ -12,7 +12,8 @@ services:
       - "3306:3306"
     volumes:
       - nexcell_db_data:/var/lib/mysql
-      - ./backup.sql:/docker-entrypoint-initdb.d/backup.sql:ro
+      - ./backup.sql:/docker-entrypoint-initdb.d/01-backup.sql:ro
+      - ./procedimientos.sql:/docker-entrypoint-initdb.d/02-procedimientos.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p${DB_PASS}"]
       interval: 10s
@@ -40,7 +41,7 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -72,9 +73,9 @@ services:
       db:
         condition: service_healthy
       n8n:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/healthz"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
       interval: 30s
       timeout: 10s
       retries: 3
