@@ -4,7 +4,7 @@ Endpoints API REST v1 para Nexcell AI Agent.
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from nexcell_ai.agent import AgenteNexcell, get_agente
@@ -27,10 +27,10 @@ class ChatResponse(BaseModel):
 class HealthResponse(BaseModel):
     healthy: bool
     database: bool
-    llm: bool
+
+class LLMHealthResponse(BaseModel):
+    healthy: bool
     model: str
-    database_error: Optional[str] = None
-    llm_error: Optional[str] = None
 
 class StatsResponse(BaseModel):
     total_productos: int
@@ -71,12 +71,25 @@ async def chat(
 
 
 @router.get("/health", response_model=HealthResponse)
-async def health_check(agente: AgenteNexcell = Depends(get_agente)):
+async def health_check(response: Response, db: DatabaseManager = Depends(get_db_manager)):
     """
-    Health check completo: Base de Datos + LLM.
+    Health check liviano (solo Base de Datos). Es el que usa Docker.
     """
-    health = await agente.health_check()
-    return HealthResponse(**health)
+    ok = await db.health_check()
+    if not ok:
+        response.status_code = 503
+    return HealthResponse(healthy=ok, database=ok)
+
+
+@router.get("/health/llm", response_model=LLMHealthResponse)
+async def health_check_llm(response: Response, agente: AgenteNexcell = Depends(get_agente)):
+    """
+    Verificación manual del LLM (consume tokens).
+    """
+    ok = await agente.health_check_llm()
+    if not ok:
+        response.status_code = 503
+    return LLMHealthResponse(healthy=ok, model=agente.model)
 
 
 @router.get("/stats", response_model=StatsResponse)

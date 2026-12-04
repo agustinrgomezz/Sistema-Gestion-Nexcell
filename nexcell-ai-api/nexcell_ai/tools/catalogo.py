@@ -69,7 +69,7 @@ async def buscar_productos(
     db = await get_db_manager()
 
     condiciones = ["estado = 1"]
-    params = {"limite": min(limite, 50)}
+    params = {"limite": max(1, min(int(limite), 50))}
 
     if solo_con_stock:
         condiciones.append("stock > 0")

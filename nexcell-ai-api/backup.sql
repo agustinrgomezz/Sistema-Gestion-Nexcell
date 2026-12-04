@@ -45,7 +45,7 @@ CREATE TABLE `clientes` (
 
 LOCK TABLES `clientes` WRITE;
 /*!40000 ALTER TABLE `clientes` DISABLE KEYS */;
-INSERT INTO `clientes` VALUES (_binary '','29876543','3794987654','jromero_82@yahoo.com','Romero','Javier',NULL,NULL,NULL,NULL,NULL,NULL),(_binary '','34567890','3794123456','lucas.fernandez@gmail.com','Fernández','Lucas','2150','9 de Julio','Capital','Corrientes',NULL,NULL),(_binary '','36987123','3794112233','flor.acosta@gmail.com','Acosta','Florencia',NULL,NULL,NULL,NULL,NULL,NULL),(_binary '','41234567','3794654321','maria.gimenez@hotmail.com','Giménez','asdsadsadsad','','','','Corrientes','2026-01-01',NULL),(_binary '','42111333','3794559988','gonza.diaz@gmail.com','Díaz','Gonzalo',NULL,NULL,NULL,NULL,NULL,NULL);
+INSERT INTO `clientes` VALUES (_binary '','29876543','3794987654','javier.romero@example.com','Romero','Javier',NULL,NULL,NULL,NULL,NULL,NULL),(_binary '','34567890','3794123456','lucas.fernandez@example.com','Fernández','Lucas','2150','9 de Julio','Capital','Corrientes',NULL,NULL),(_binary '','36987123','3794112233','florencia.acosta@example.com','Acosta','Florencia',NULL,NULL,NULL,NULL,NULL,NULL),(_binary '','41234567','3794654321','maria.gimenez@example.com','Giménez','asdsadsadsad','','','','Corrientes','2026-01-01',NULL),(_binary '','42111333','3794559988','gonzalo.diaz@example.com','Díaz','Gonzalo',NULL,NULL,NULL,NULL,NULL,NULL);
 /*!40000 ALTER TABLE `clientes` ENABLE KEYS */;
 UNLOCK TABLES;
 

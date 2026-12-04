@@ -17,3 +17,13 @@ env/
 # Archivos del sistema operativo
 .DS_Store
 Thumbs.db
+
+
+# Salidas, logs y exportaciones
+out/
+Auditoria/
+*-output.md
+*-output.txt
+**/persistence.xml
+
+*.rar

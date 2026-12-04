@@ -1,10 +1,33 @@
-version: '3.8'
-
 # Override para desarrollo: hot-reload, volúmenes de código, puertos locales
 services:
   db:
     ports:
       - "3308:3306"  # Puerto local diferente para no chocar con MySQL local (3307)
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: nexcell-n8n-dev
+    restart: unless-stopped
+    ports:
+      - "5679:5678"   # Host 5679 -> Container 5678 (evita conflicto puerto 5678)
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD}
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5679/
+      - GENERIC_TIMEZONE=America/Argentina/Buenos_Aires
+      - N8N_TELEMETRY_DISABLED=true
+    volumes:
+      - n8n_data_dev:/home/node/.n8n
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
 
   api:
     build:
@@ -16,6 +39,8 @@ services:
       - LOG_LEVEL=DEBUG
       - DB_HOST=host.docker.internal
       - DB_PORT=3307
+      # n8n webhook en dev usa host.docker.internal:5679 (puerto host mapeado)
+      - N8N_WEBHOOK_URL=http://host.docker.internal:5679/webhook/${N8N_WEBHOOK_ID}
     volumes:
       - ./nexcell_ai:/app/nexcell_ai:ro  # Código read-only para hot-reload
     command: ["uvicorn", "nexcell_ai.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
@@ -26,3 +51,9 @@ services:
           target: /app/nexcell_ai
         - action: rebuild
           path: ./requirements.txt
+    depends_on:
+      n8n:
+        condition: service_healthy
+
+volumes:
+  n8n_data_dev:

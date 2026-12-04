@@ -31,7 +31,7 @@
             <property name="hibernate.format_sql" value="true"/>
 
             <!-- Actualiza el esquema automáticamente basado en las clases de Java -->
-            <property name="hibernate.hbm2ddl.auto" value="create"/>
+            <property name="hibernate.hbm2ddl.auto" value="update"/>
         </properties>
     </persistence-unit>
 </persistence>
