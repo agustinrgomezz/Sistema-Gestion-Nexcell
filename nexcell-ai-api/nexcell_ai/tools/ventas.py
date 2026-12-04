@@ -1,10 +1,15 @@
 """
 Tools de ventas: crear_venta (transacción atómica), consultar_historial_cliente, obtener_estadisticas_ventas.
 """
-import json
+import logging
+from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
 
+from sqlalchemy import text
+
 from nexcell_ai.database import get_db_manager
+
+logger = logging.getLogger(__name__)
 
 
 async def crear_venta(
@@ -38,21 +43,28 @@ async def crear_venta(
             return f"❌ Usuario vendedor ID {usuario_id} no encontrado o inactivo."
 
     try:
+        # Agrupar items repetidos para validar el stock sobre la cantidad total
+        cantidades: Dict[int, int] = {}
+        for item in items:
+            producto_id = item.get("producto_id")
+            cantidad = item.get("cantidad")
+            if type(producto_id) is not int or type(cantidad) is not int or cantidad <= 0:
+                raise ValueError(f"Item inválido: {item}")
+            cantidades[producto_id] = cantidades.get(producto_id, 0) + cantidad
+
+        # SQLite (tests) no soporta FOR UPDATE
+        lock = "" if db.config.dialect == "sqlite" else " FOR UPDATE"
+        ahora = datetime.now()
+
+        # session() hace commit al salir, o rollback si hay una excepción
         async with db.session() as session:
-            # 1. Validar stock y obtener precios
             items_validados = []
             total_venta = 0.0
 
-            for item in items:
-                producto_id = item.get("producto_id")
-                cantidad = item.get("cantidad", 0)
-
-                if not producto_id or cantidad <= 0:
-                    raise ValueError(f"Item inválido: {item}")
-
-                # Lock fila de producto para evitar race conditions
+            # Orden fijo por id para reducir el riesgo de deadlocks
+            for producto_id, cantidad in sorted(cantidades.items()):
                 prod = await session.execute(
-                    "SELECT id, nombre, precio, stock FROM productos WHERE id = :id AND estado = 1 FOR UPDATE",
+                    text("SELECT id, nombre, precio, stock FROM productos WHERE id = :id AND estado = 1" + lock),
                     {"id": producto_id}
                 )
                 producto = prod.fetchone()
@@ -74,26 +86,25 @@ async def crear_venta(
                     "subtotal": subtotal,
                 })
 
-            # 2. Crear venta
             venta_result = await session.execute(
-                "INSERT INTO ventas (cliente_dni, usuario_id, total, fecha) VALUES (:dni, :uid, :total, NOW())",
-                {"dni": cliente_dni, "uid": usuario_id, "total": total_venta}
+                text("INSERT INTO ventas (cliente_dni, usuario_id, total, fecha) VALUES (:dni, :uid, :total, :fecha)"),
+                {"dni": cliente_dni, "uid": usuario_id, "total": total_venta, "fecha": ahora}
             )
             venta_id = venta_result.lastrowid
 
-            # 3. Crear detalle_ventas y actualizar stock
             for item in items_validados:
                 await session.execute(
-                    "INSERT INTO detalle_ventas (venta_id, producto_id, cantidad, subtotal) VALUES (:vid, :pid, :cant, :sub)",
+                    text("INSERT INTO detalle_ventas (venta_id, producto_id, cantidad, subtotal) VALUES (:vid, :pid, :cant, :sub)"),
                     {"vid": venta_id, "pid": item["producto_id"], "cant": item["cantidad"], "sub": item["subtotal"]}
                 )
 
-                await session.execute(
-                    "UPDATE productos SET stock = stock - :cant, fecha_modificacion = NOW() WHERE id = :pid",
-                    {"cant": item["cantidad"], "pid": item["producto_id"]}
+                actualizado = await session.execute(
+                    text("UPDATE productos SET stock = stock - :cant, fecha_modificacion = :fecha "
+                         "WHERE id = :pid AND stock >= :cant"),
+                    {"cant": item["cantidad"], "pid": item["producto_id"], "fecha": ahora}
                 )
-
-            await session.commit()
+                if actualizado.rowcount != 1:
+                    raise ValueError(f"Stock insuficiente para '{item['producto_nombre']}'.")
 
         # Formatear respuesta
         lineas = [
@@ -114,8 +125,9 @@ async def crear_venta(
 
     except ValueError as e:
         return f"❌ {str(e)}"
-    except Exception as e:
-        return f"❌ Error al procesar venta: {str(e)}"
+    except Exception:
+        logger.exception("Error al procesar venta")
+        return "❌ Error interno al procesar la venta. No se registró ningún cambio."
 
 
 async def consultar_historial_cliente(cliente_dni: str, limite: int = 10) -> str:
@@ -123,6 +135,7 @@ async def consultar_historial_cliente(cliente_dni: str, limite: int = 10) -> str
     Obtiene historial de compras de un cliente.
     """
     db = await get_db_manager()
+    limite = max(1, min(int(limite), 50))
 
     # Verificar cliente
     cliente = await db.execute_one("SELECT dni, nombre, apellido FROM clientes WHERE dni = :dni AND activo = 1", {"dni": cliente_dni})
@@ -180,8 +193,12 @@ async def obtener_estadisticas_ventas(periodo_dias: int = 30, agrupar_por: str =
     if agrupar_por not in ("categoria", "producto", "dia"):
         agrupar_por = "categoria"
 
-    # Query base con filtro de fecha
-    fecha_filtro = f"v.fecha >= DATE_SUB(NOW(), INTERVAL {periodo_dias} DAY)"
+    # El valor llega del LLM: se convierte a entero, se acota y se pasa como parámetro
+    try:
+        periodo_dias = max(1, min(int(periodo_dias), 3650))
+    except (TypeError, ValueError):
+        return "❌ El período debe ser un número de días."
+    fecha_filtro = "v.fecha >= :desde"
 
     if agrupar_por == "categoria":
         query = f"""
@@ -232,7 +249,7 @@ async def obtener_estadisticas_ventas(periodo_dias: int = 30, agrupar_por: str =
         """
         label = "Día"
 
-    resultados = await db.execute(query)
+    resultados = await db.execute(query, {"desde": datetime.now() - timedelta(days=periodo_dias)})
 
     if not resultados:
         return f"📭 No hay ventas en los últimos {periodo_dias} días."

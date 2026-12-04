@@ -1,9 +1,12 @@
 """
 Tools de clientes: buscar_cliente, crear_cliente.
 """
+import logging
 from typing import Optional
 
 from nexcell_ai.database import get_db_manager
+
+logger = logging.getLogger(__name__)
 
 
 async def buscar_cliente(
@@ -114,7 +117,7 @@ async def crear_cliente(
     # Insertar
     query = """
         INSERT INTO clientes (dni, nombre, apellido, email, telefono, calle, altura, ciudad, provincia, fecha_nacimiento, fecha_registro, activo)
-        VALUES (:dni, :nombre, :apellido, :email, :telefono, :calle, :altura, :ciudad, :provincia, :fecha_nacimiento, CURDATE(), 1)
+        VALUES (:dni, :nombre, :apellido, :email, :telefono, :calle, :altura, :ciudad, :provincia, :fecha_nacimiento, CURRENT_DATE, 1)
     """
 
     params = {
@@ -133,5 +136,6 @@ async def crear_cliente(
     try:
         await db.execute_update(query, params)
         return f"✅ Cliente **{nombre} {apellido}** (DNI: {dni}) registrado correctamente."
-    except Exception as e:
-        return f"❌ Error al registrar cliente: {str(e)}"
+    except Exception:
+        logger.exception("Error al registrar cliente")
+        return "❌ Error interno al registrar el cliente."

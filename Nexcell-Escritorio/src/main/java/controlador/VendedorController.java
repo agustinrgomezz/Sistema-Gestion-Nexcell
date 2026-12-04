@@ -1,11 +1,5 @@
 package controlador;
 
-//Imports para trabajar sobre los webhooks en n8n
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-
 import vista.VendedorUI;
 import vista.RegistroClienteUI;
 import vista.RegistroVentaUI;
@@ -14,14 +8,24 @@ import vista.LoginUI;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.ParameterMode;
 import jakarta.persistence.StoredProcedureQuery;
+import javax.swing.JTable;
 import java.io.File;
-import java.io.FileWriter;
-import java.io.PrintWriter;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+// Imports para N8N
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 
 public class VendedorController {
 
@@ -29,9 +33,7 @@ public class VendedorController {
     private EntityManager em;
     private modelo.Usuario vendedorLogueado;
 
-    private static final boolean N8N_MODO_TEST = true;
-    private static final String N8N_BASE = "http://localhost:5678";
-    private static final String N8N_WEBHOOK_ID = "b2975ae8-d47e-4bcc-b359-e903b088b762";
+    private static final String N8N_WEBHOOK_URL = System.getenv("NEXCELL_N8N_WEBHOOK_URL");
 
     public VendedorController(VendedorUI vistaPrincipal, EntityManager em, modelo.Usuario vendedorLogueado) {
         this.vistaPrincipal = vistaPrincipal;
@@ -46,137 +48,265 @@ public class VendedorController {
             System.err.println("Aviso inicial: " + ex.getMessage());
         }
 
-        // Vinculación de Eventos de Negocio
+        // Vinculación de eventos de la vista principal
         this.vistaPrincipal.getBtnAbrirFormularioCliente().addActionListener(e -> abrirFormularioRegistro(""));
         this.vistaPrincipal.getBtnCerrarSesion().addActionListener(e -> cerrarSesion());
         this.vistaPrincipal.getBtnAbrirFormularioVenta().addActionListener(e -> abrirFormularioVenta());
         this.vistaPrincipal.getBtnBajaCliente().addActionListener(e -> cambiarEstadoCliente(false));
         this.vistaPrincipal.getBtnAltaCliente().addActionListener(e -> cambiarEstadoCliente(true));
         this.vistaPrincipal.getBtnEditarCliente().addActionListener(e -> abrirFormularioEdicionCliente());
-
         this.vistaPrincipal.getBtnGenerarReporte().addActionListener(e -> generarReporte());
-        this.vistaPrincipal.getBtnExportarReporte().addActionListener(e -> exportarReporteCSV());
+        this.vistaPrincipal.getBtnExportarReporte().addActionListener(e ->
+            exportarTablaAExcel(vistaPrincipal.getTablaReportes(), obtenerNombreDefectoReporte())
+        );
 
-        // Doble clic delegado limpiamente desde la vista
+        // Búsqueda en vivo de productos estilo Gerente
+        this.vistaPrincipal.inicializarAutocompletadoProductos(texto ->
+            buscarSugerenciasProductos(texto, vistaPrincipal.getComboCriterioProducto().getSelectedItem().toString())
+        );
+        this.vistaPrincipal.getBtnBuscarProducto().addActionListener(e -> filtrarTablaProductos());
+        this.vistaPrincipal.getBuscarProductoField().addActionListener(e -> filtrarTablaProductos());
+
         this.vistaPrincipal.alHacerDobleClicEnVenta(this::abrirDetalleVenta);
     }
 
     // =========================================================================
-    // CONSULTAS DE REPORTES (Ejecuta en BD y delega el dibujo a VendedorUI)
+    // 1. GESTIÓN DE CLIENTES (ABM)
     // =========================================================================
 
-    private void generarReporte() {
-        String strInicio = vistaPrincipal.getFechaInicioReporteStr();
-        String strFin = vistaPrincipal.getFechaFinReporteStr();
-
-        try {
-            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-            LocalDate fechaInicio = LocalDate.parse(strInicio, fmt);
-            LocalDate fechaFin = LocalDate.parse(strFin, fmt);
-
-            int tipoReporte = vistaPrincipal.getIndiceTipoReporte();
-
-            if (tipoReporte == 0) {
-                fechaFin = fechaInicio; // Resumen diario es de un solo día
-            }
-
-            if (fechaInicio.isAfter(fechaFin)) {
-                vistaPrincipal.mostrarAlerta("La fecha de inicio no puede ser mayor a la fecha de fin.", "Fechas Inválidas");
-                return;
-            }
-
-            if (fechaInicio.plusMonths(6).isBefore(fechaFin)) {
-                vistaPrincipal.mostrarAlerta("El rango seleccionado supera los 6 meses. Por favor, seleccione un periodo más corto.", "Rango Excedido");
-                return;
-            }
-
-            LocalDateTime inicioLDT = fechaInicio.atStartOfDay();
-            LocalDateTime finLDT = fechaFin.atTime(23, 59, 59);
-
-            if (tipoReporte == 0) {
-                List<Object[]> datos = consultarProcedimiento("reporte_resumen_diario", inicioLDT, finLDT);
-                vistaPrincipal.mostrarReporteResumenDiario(datos);
-            } else if (tipoReporte == 1) {
-                List<Object[]> datos = consultarProcedimiento("reporte_top_productos", inicioLDT, finLDT);
-                vistaPrincipal.mostrarReporteTopProductos(datos);
-            } else if (tipoReporte == 2) {
-                String categoria = vistaPrincipal.getCategoriaReporteSeleccionada();
-                List<Object[]> datos = consultarProcedimientoCategoria(inicioLDT, finLDT, categoria);
-                vistaPrincipal.mostrarReporteRendimientoCategoria(datos, categoria);
-            } else if (tipoReporte == 3) {
-                List<Object[]> datos = consultarProcedimiento("reporte_mejores_clientes", inicioLDT, finLDT);
-                vistaPrincipal.mostrarReporteMejoresClientes(datos);
-            }
-
-        } catch (DateTimeParseException ex) {
-            vistaPrincipal.mostrarError("La fecha seleccionada no existe en el calendario.", "Fecha Inválida");
-        } catch (Exception ex) {
-            vistaPrincipal.mostrarError("Ocurrió un error al generar el reporte: " + ex.getMessage(), "Error");
-        }
+    private void cargarTablaClientes() {
+        List<modelo.Cliente> cls = new repositorio.ClienteRepository(this.em).listarTodos();
+        vistaPrincipal.mostrarClientes(cls);
     }
 
-    private List<Object[]> consultarProcedimiento(String nombreSp, LocalDateTime inicio, LocalDateTime fin) {
-        StoredProcedureQuery query = em.createStoredProcedureQuery(nombreSp);
-        query.registerStoredProcedureParameter(1, Long.class, ParameterMode.IN);
-        query.registerStoredProcedureParameter(2, LocalDateTime.class, ParameterMode.IN);
-        query.registerStoredProcedureParameter(3, LocalDateTime.class, ParameterMode.IN);
+    private void abrirFormularioRegistro(String dniPreCargado) {
+        RegistroClienteUI ven = new RegistroClienteUI(this.vistaPrincipal);
+        ven.preCargarDni(dniPreCargado);
+        ven.getBtnCancelar().addActionListener(e -> ven.dispose());
 
-        query.setParameter(1, this.vendedorLogueado.getId());
-        query.setParameter(2, inicio);
-        query.setParameter(3, fin);
+        ven.getBtnGuardarCliente().addActionListener(e -> {
+            ven.limpiarErrores();
+            boolean hayErrores = false;
 
-        return query.getResultList();
-    }
+            String dni = ven.getTxtDni().getText().trim();
+            String nombre = ven.getTxtNombre().getText().trim();
+            String apellido = ven.getTxtApellido().getText().trim();
+            String tel = ven.getTxtTelefono().getText().trim();
+            String email = ven.getTxtEmail().getText().trim();
+            String calle = ven.getTxtCalle().getText().trim();
+            String altura = ven.getTxtAltura().getText().trim();
+            String ciudad = ven.getTxtCiudad().getText().trim();
 
-    private List<Object[]> consultarProcedimientoCategoria(LocalDateTime inicio, LocalDateTime fin, String categoria) {
-        StoredProcedureQuery query = em.createStoredProcedureQuery("reporte_rendimiento_categoria");
-        query.registerStoredProcedureParameter(1, Long.class, ParameterMode.IN);
-        query.registerStoredProcedureParameter(2, String.class, ParameterMode.IN);
-        query.registerStoredProcedureParameter(3, LocalDateTime.class, ParameterMode.IN);
-        query.registerStoredProcedureParameter(4, LocalDateTime.class, ParameterMode.IN);
+            if (nombre.isEmpty()) { ven.getLblErrorNombre().setText("Requerido."); hayErrores = true; }
+            if (apellido.isEmpty()) { ven.getLblErrorApellido().setText("Requerido."); hayErrores = true; }
+            if (dni.isEmpty()) { ven.getLblErrorDni().setText("Requerido."); hayErrores = true; }
 
-        query.setParameter(1, this.vendedorLogueado.getId());
-        query.setParameter(2, categoria);
-        query.setParameter(3, inicio);
-        query.setParameter(4, fin);
+            // Validaciones Obligatorias
+            if (tel.isEmpty()) { ven.getLblErrorTelefono().setText("Requerido."); hayErrores = true; }
+            if (email.isEmpty() || !email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                ven.getLblErrorEmail().setText("Requerido y válido."); hayErrores = true;
+            }
+            if (calle.isEmpty()) { ven.getLblErrorCalle().setText("Requerido."); hayErrores = true; }
+            if (altura.isEmpty() || !altura.matches("\\d+")) {
+                ven.getLblErrorAltura().setText("Número requerido."); hayErrores = true;
+            }
+            if (ciudad.isEmpty()) { ven.getLblErrorCiudad().setText("Requerido."); hayErrores = true; }
 
-        return query.getResultList();
-    }
 
-    private void exportarReporteCSV() {
-        List<String[]> filas = vistaPrincipal.obtenerDatosTablaReportes();
-        if (filas.isEmpty()) {
-            vistaPrincipal.mostrarAlerta("No hay datos en la tabla para exportar.", "Aviso");
-            return;
-        }
+            LocalDate fechaNac = null;
+            try {
+                int d = (int) ven.getCbDia().getSelectedItem();
+                int m = Integer.parseInt(ven.getCbMes().getSelectedItem().toString());
+                int a = (int) ven.getCbAnio().getSelectedItem();
+                fechaNac = LocalDate.of(a, m, d);
+            } catch (Exception ex) {
+                ven.getLblErrorFecha().setText("Fecha inválida."); hayErrores = true;
+            }
 
-        File archivoDestino = vistaPrincipal.seleccionarArchivoCSVGuardar();
-        if (archivoDestino != null) {
-            try (PrintWriter writer = new PrintWriter(archivoDestino, "UTF-8")) {
-                for (int i = 0; i < filas.size(); i++) {
-                    String[] fila = filas.get(i);
-                    for (int j = 0; j < fila.length; j++) {
-                        if (i == 0) {
-                            writer.print(fila[j]);
-                        } else {
-                            writer.print("\"" + fila[j].replace("\"", "\"\"") + "\""); // Datos
-                        }
-                        if (j < fila.length - 1) writer.print(";");
-                    }
-                    writer.println();
+            if (hayErrores) return;
+
+            try {
+                repositorio.ClienteRepository repo = new repositorio.ClienteRepository(this.em);
+                if (repo.existeDni(dni)) {
+                    ven.getLblErrorDni().setText("Este DNI ya existe.");
+                    return;
                 }
 
-                vistaPrincipal.mostrarExito("Reporte exportado con éxito. Ya puedes abrirlo con Excel.", "Exportación Exitosa");
-                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "REPORTES", "El Vendedor exportó datos a formato CSV.");
+                modelo.Direccion dir = new modelo.Direccion(calle, altura, ciudad, ven.getCbProvincia().getSelectedItem().toString());
+
+                em.getTransaction().begin();
+                repo.guardar(new modelo.Cliente(dni, nombre, apellido, tel, email, fechaNac, dir));
+                em.getTransaction().commit();
+
+                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "CLIENTES",
+                    "El Vendedor '" + vendedorLogueado.getUsername() + "' registró al cliente DNI: " + dni);
+
+                cargarTablaClientes();
+                ven.dispose();
+                vistaPrincipal.mostrarExito("Cliente registrado con éxito.", "Éxito");
+
             } catch (Exception ex) {
-                vistaPrincipal.mostrarError("Error al guardar el archivo.", "Error Crítico");
+                if (em.getTransaction().isActive()) em.getTransaction().rollback();
+                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "CLIENTES",
+                    "Error al registrar cliente: " + ex.getMessage());
+            }
+        });
+        ven.setVisible(true);
+    }
+
+    private void abrirFormularioEdicionCliente() {
+        String dni = vistaPrincipal.getDniClienteSeleccionado();
+        if (dni == null) return;
+
+        repositorio.ClienteRepository repo = new repositorio.ClienteRepository(this.em);
+        modelo.Cliente cliente = repo.buscarPorDni(dni);
+        if (cliente == null) return;
+
+        RegistroClienteUI ven = new RegistroClienteUI(this.vistaPrincipal);
+        ven.configurarModoEdicionDireccion(cliente);
+        ven.getBtnCancelar().addActionListener(e -> ven.dispose());
+
+        ven.getBtnGuardarCliente().addActionListener(e -> {
+            ven.limpiarErrores();
+
+            String calle = ven.getTxtCalle().getText().trim();
+            String altura = ven.getTxtAltura().getText().trim();
+            String ciudad = ven.getTxtCiudad().getText().trim();
+            String provincia = ven.getCbProvincia().getSelectedItem().toString();
+
+            // Validación para evitar que dejen la dirección en blanco al editar
+            if (calle.isEmpty() || altura.isEmpty() || ciudad.isEmpty()) {
+                vistaPrincipal.mostrarError("La calle, altura y ciudad son obligatorias para mantener la dirección válida.", "Faltan datos");
+                return;
+            }
+
+            try {
+                em.getTransaction().begin();
+
+                if (cliente.getDireccion() == null) {
+                    cliente.setDireccion(new modelo.Direccion(calle, altura, ciudad, provincia));
+                } else {
+                    cliente.getDireccion().setCalle(calle);
+                    cliente.getDireccion().setAltura(altura);
+                    cliente.getDireccion().setCiudad(ciudad);
+                    cliente.getDireccion().setProvincia(provincia);
+                }
+
+                em.merge(cliente);
+                em.getTransaction().commit();
+
+                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "CLIENTES",
+                    "El Vendedor '" + vendedorLogueado.getUsername() + "' modificó la dirección del cliente DNI: " + dni);
+
+                cargarTablaClientes();
+                ven.dispose();
+                vistaPrincipal.mostrarExito("Dirección actualizada correctamente.", "Edición Exitosa");
+
+            } catch (Exception ex) {
+                if (em.getTransaction().isActive()) em.getTransaction().rollback();
+                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "CLIENTES", "Error al editar cliente: " + ex.getMessage());
+                vistaPrincipal.mostrarError("Error al actualizar la base de datos.", "Error");
+            }
+        });
+
+        ven.setVisible(true);
+    }
+
+    private void cambiarEstadoCliente(boolean act) {
+        String dniCliente = vistaPrincipal.getDniClienteSeleccionado();
+        if (dniCliente == null) return;
+
+        if (vistaPrincipal.confirmarAccion("¿Seguro?", act ? "Reactivar" : "Dar Baja")) {
+            try {
+                repositorio.ClienteRepository repo = new repositorio.ClienteRepository(this.em);
+                modelo.Cliente cliente = repo.buscarPorDni(dniCliente);
+
+                if (cliente != null) {
+                    em.getTransaction().begin();
+                    cliente.setActivo(act);
+                    repo.actualizar(cliente);
+                    em.getTransaction().commit();
+
+                    vistaPrincipal.actualizarEstadoClienteSeleccionado(act);
+
+                    utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "CLIENTES",
+                        "El Vendedor '" + vendedorLogueado.getUsername() + "' cambió el estado del cliente DNI "
+                            + dniCliente + " a " + (act ? "Activo" : "Inactivo"));
+                }
+            } catch (Exception ex) {
+                if (em.getTransaction().isActive()) em.getTransaction().rollback();
+                ex.printStackTrace();
+                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "CLIENTES",
+                    "Error al cambiar estado: " + ex.getMessage());
+                vistaPrincipal.mostrarError("No se pudo cambiar el estado del cliente.", "Error");
             }
         }
     }
 
+
     // =========================================================================
-    // LÓGICA DE VENTAS Y CHECKOUT
+    // 2. CATÁLOGO DE PRODUCTOS (Filtrado y visualización)
     // =========================================================================
+
+    private void cargarTablaProductos() {
+        List<modelo.Producto> prs = new repositorio.ProductoRepository(this.em).listarTodos()
+            .stream()
+            .filter(modelo.Producto::isEstado)
+            .collect(Collectors.toList());
+        vistaPrincipal.mostrarProductos(prs);
+    }
+
+    private void filtrarTablaProductos() {
+        String textoBusqueda = vistaPrincipal.getBuscarProductoField().getText().trim();
+        javax.swing.table.TableRowSorter<?> sorter = (javax.swing.table.TableRowSorter<?>) vistaPrincipal.getTablaProductos().getRowSorter();
+
+        if (sorter != null) {
+            if (textoBusqueda.isEmpty()) {
+                sorter.setRowFilter(null);
+            } else {
+                int columnaFiltro = vistaPrincipal.getComboCriterioProducto().getSelectedItem().toString().equals("Modelo") ? 2 : 1;
+                sorter.setRowFilter(javax.swing.RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(textoBusqueda), columnaFiltro));
+            }
+        }
+    }
+
+    private List<Object[]> buscarSugerenciasProductos(String parteTexto, String criterio) {
+        try {
+            String formatoBusqueda = "%" + parteTexto + "%";
+            if (criterio.equals("Modelo")) {
+                return em.createQuery(
+                    "SELECT p.id, p.nombre, p.categoria, p.stock FROM Producto p WHERE p.estado = true AND LOWER(p.nombre) LIKE LOWER(:texto)",
+                    Object[].class
+                ).setParameter("texto", formatoBusqueda).setMaxResults(8).getResultList();
+            } else {
+                return em.createQuery(
+                    "SELECT p.id, p.nombre, p.categoria, p.stock FROM Producto p WHERE p.estado = true AND LOWER(p.categoria) LIKE LOWER(:texto)",
+                    Object[].class
+                ).setParameter("texto", formatoBusqueda).setMaxResults(8).getResultList();
+            }
+        } catch (Exception e) {
+            return java.util.Collections.emptyList();
+        }
+    }
+
+
+    // =========================================================================
+    // 3. REGISTRO DE VENTAS Y CHECKOUT
+    // =========================================================================
+
+    private void cargarTablaVentas() {
+        try {
+            List<modelo.Venta> vts = new repositorio.VentaRepository(this.em).listarPorVendedor(this.vendedorLogueado);
+            vistaPrincipal.mostrarVentas(vts);
+        } catch (Exception e) {}
+    }
+
+    private void abrirDetalleVenta(Long idVenta) {
+        modelo.Venta venta = em.find(modelo.Venta.class, idVenta);
+        if (venta != null) {
+            vistaPrincipal.mostrarDialogoDetalleVenta(venta, this::generarComprobantePDF);
+        }
+    }
 
     private void abrirFormularioVenta() {
         try {
@@ -184,7 +314,12 @@ public class VendedorController {
             repositorio.ProductoRepository repoProd = new repositorio.ProductoRepository(this.em);
             repositorio.ClienteRepository repoCli = new repositorio.ClienteRepository(this.em);
 
-            ventanaVenta.cargarProductosDisponibles(repoProd.listarTodos());
+            List<modelo.Producto> productosActivos = repoProd.listarTodos()
+                .stream()
+                .filter(modelo.Producto::isEstado)
+                .collect(Collectors.toList());
+
+            ventanaVenta.cargarProductosDisponibles(productosActivos);
 
             final modelo.Cliente[] clienteActual = {null};
 
@@ -254,88 +389,28 @@ public class VendedorController {
                 }
 
                 List<Object[]> itemsCarrito = ventanaVenta.obtenerItemsCarrito();
-                StringBuilder resumen = new StringBuilder();
-                resumen.append("--- TICKET DE VENTA - NEXCELL ---\n");
-                resumen.append("Fecha: ").append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))).append("\n");
-                resumen.append("Atendido por: ").append(this.vendedorLogueado.getUsername()).append("\n");
-                resumen.append("Cliente: ").append(clienteActual[0].getNombre()).append(" ").append(clienteActual[0].getApellido()).append("\n");
-                resumen.append("DNI: ").append(clienteActual[0].getDni()).append("\n\n");
-                resumen.append("--- DETALLE ---\n");
-
                 double totResumen = 0;
                 for (Object[] fila : itemsCarrito) {
-                    String nombreProd = (String) fila[1];
-                    int cantProd = (int) fila[3];
-                    double subTotalProd = (double) fila[4];
-
-                    resumen.append("• ").append(cantProd).append("x ").append(nombreProd)
-                        .append(" - $").append(String.format("%.2f", subTotalProd)).append("\n");
-                    totResumen += subTotalProd;
+                    totResumen += (double) fila[4];
                 }
 
-                resumen.append("---------------------------------\n");
-                resumen.append("TOTAL A COBRAR: $").append(String.format("%.2f", totResumen)).append("\n");
-                resumen.append("---------------------------------\n");
-
-                if (!ventanaVenta.confirmarPregunta(resumen.toString() + "\n¿Desea confirmar e impactar esta venta en el sistema?", "Revisión Final de la Venta")) {
+                if (!ventanaVenta.confirmarPregunta(
+                    "¿Desea confirmar y registrar esta venta por un total de " + formatearMoneda(totResumen) + "?",
+                    "Confirmar Venta")) {
                     return;
                 }
 
-                boolean exito = procesarCheckout(vendedorLogueado.getId(), clienteActual[0].getDni(), totResumen, itemsCarrito);
+                boolean exito = procesarCheckout(clienteActual[0], totResumen, itemsCarrito);
 
                 if (exito) {
-                    // 1. Cerrar ventana y recargar tablas inmediatamente
+                    utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "N8N", "Llamando a notificarVentaN8n...");
+                    notificarVentaN8n(clienteActual[0], totResumen);
+
+                    ventanaVenta.mostrarExito("¡Venta registrada exitosamente!", "Venta Exitosa");
                     cargarTablaVentas();
                     cargarTablaProductos();
                     ventanaVenta.dispose();
-
-                    // 2. Guardar una copia inmutable del total para que la lambda pueda usarla
-                    final double totalFinal = totResumen;
-
-                    // 3. Levantar el hilo asíncrono para notificar a n8n
-                    new Thread(() -> {
-                        try {
-                            String jsonPayload = String.format(
-                                "{\"cliente\": \"%s\", \"dni\": \"%s\", \"total\": %s}",
-                                clienteActual[0].getNombre() + " " + clienteActual[0].getApellido(),
-                                clienteActual[0].getDni(),
-                                String.valueOf(totalFinal).replace(",", ".") // Usamos la variable final
-                            );
-
-                            HttpClient client = HttpClient.newBuilder()
-                                .version(HttpClient.Version.HTTP_1_1)
-                                .connectTimeout(java.time.Duration.ofSeconds(8))
-                                .build();
-
-                            HttpRequest request = HttpRequest.newBuilder()
-                                .uri(URI.create("http://127.0.0.1:5678/webhook/b2975ae8-d47e-4bcc-b359-e903b088b762"))
-                                .timeout(java.time.Duration.ofSeconds(8))
-                                .header("Content-Type", "application/json")
-                                .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
-                                .build();
-
-                            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-                            System.out.println("Venta enviada a n8n. Código HTTP: " + response.statusCode()
-                                + " - Respuesta: " + response.body());
-
-                            if (response.statusCode() >= 400) {
-                                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "N8N",
-                                    "El webhook de n8n respondió con error " + response.statusCode()
-                                        + " al registrar la venta del cliente DNI " + clienteActual[0].getDni());
-                            }
-                        } catch (java.net.http.HttpTimeoutException ex) {
-                            utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "N8N",
-                                "Timeout al notificar la venta a n8n (DNI " + clienteActual[0].getDni()
-                                    + "). La venta se guardó igual en la base de datos.");
-                            System.err.println("Timeout en hilo de n8n: " + ex.getMessage());
-                        } catch (Exception ex) {
-                            utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "N8N",
-                                "Fallo al notificar la venta a n8n: " + ex.getMessage());
-                            System.err.println("Fallo hilo de n8n: " + ex.getMessage());
-                        }
-                    }).start();
-
-                } else  {
+                } else {
                     ventanaVenta.mostrarError("Error interno en la base de datos al procesar la venta.", "Error Crítico");
                 }
             });
@@ -347,226 +422,292 @@ public class VendedorController {
         }
     }
 
-    public boolean procesarCheckout(Long idVendedor, String dniCliente, double totalVenta, List<Object[]> itemsCarrito) {
-        StringBuilder jsonCarrito = new StringBuilder("[");
-
-        for (int i = 0; i < itemsCarrito.size(); i++) {
-            Object[] fila = itemsCarrito.get(i);
-            Long idProd = (Long) fila[0];
-            double precio = (double) fila[2];
-            int cantidad = (int) fila[3];
-
-            jsonCarrito.append(String.format("{\"id\": %d, \"cantidad\": %d, \"precio\": %s}",
-                idProd, cantidad, String.valueOf(precio).replace(",", ".")));
-
-            if (i < itemsCarrito.size() - 1) {
-                jsonCarrito.append(",");
-            }
-        }
-        jsonCarrito.append("]");
-
+    public boolean procesarCheckout(modelo.Cliente cliente, double totalVenta, List<Object[]> itemsCarrito) {
         try {
-            em.getTransaction().begin();
+            StringBuilder json = new StringBuilder("[");
+            for (int i = 0; i < itemsCarrito.size(); i++) {
+                Object[] fila = itemsCarrito.get(i);
+                if (i > 0) json.append(",");
+                json.append("{\"id\":").append(fila[0])
+                    .append(",\"cantidad\":").append(fila[3])
+                    .append(",\"precio\":").append(fila[2]).append("}");
+            }
+            json.append("]");
 
-            StoredProcedureQuery query = em.createStoredProcedureQuery("procesar_venta_integral");
+            StoredProcedureQuery query = em.createStoredProcedureQuery("procesar_registro_venta");
             query.registerStoredProcedureParameter(1, Long.class, ParameterMode.IN);
             query.registerStoredProcedureParameter(2, String.class, ParameterMode.IN);
             query.registerStoredProcedureParameter(3, Double.class, ParameterMode.IN);
             query.registerStoredProcedureParameter(4, String.class, ParameterMode.IN);
 
-            query.setParameter(1, idVendedor);
-            query.setParameter(2, dniCliente);
+            query.setParameter(1, this.vendedorLogueado.getId());
+            query.setParameter(2, cliente.getDni());
             query.setParameter(3, totalVenta);
-            query.setParameter(4, jsonCarrito.toString());
+            query.setParameter(4, json.toString());
 
             query.execute();
-            em.getTransaction().commit();
+
+            em.clear();
 
             utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "VENTAS",
-                "El Vendedor '" + vendedorLogueado.getUsername() + "' registró exitosamente una venta por $" + totalVenta + " al DNI: " + dniCliente);
-
+                "El Vendedor '" + vendedorLogueado.getUsername() + "' registró exitosamente una venta por "
+                    + formatearMoneda(totalVenta) + " al DNI: " + cliente.getDni());
             return true;
 
         } catch (Exception e) {
-            if (em.getTransaction().isActive()) {
-                em.getTransaction().rollback();
-            }
             utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "VENTAS",
-                "Fallo al registrar venta del Vendedor '" + vendedorLogueado.getUsername() + "'. Motivo: " + e.getMessage());
+                "Fallo en la transacción de venta del Vendedor '" + vendedorLogueado.getUsername()
+                    + "'. Motivo: " + e.getMessage());
             return false;
         }
     }
 
-    // =========================================================================
-    // GESTIÓN DE CLIENTES (ABM)
-    // =========================================================================
 
-    private void abrirFormularioRegistro(String dniPreCargado) {
-        RegistroClienteUI ven = new RegistroClienteUI(this.vistaPrincipal);
-        ven.preCargarDni(dniPreCargado);
-        ven.getBtnCancelar().addActionListener(e -> ven.dispose());
-
-        ven.getBtnGuardarCliente().addActionListener(e -> {
-            ven.limpiarErrores();
-            boolean hayErrores = false;
-
-            String dni = ven.getTxtDni().getText().trim();
-            String nombre = ven.getTxtNombre().getText().trim();
-            String apellido = ven.getTxtApellido().getText().trim();
-            String tel = ven.getTxtTelefono().getText().trim();
-            String email = ven.getTxtEmail().getText().trim();
-            String calle = ven.getTxtCalle().getText().trim();
-            String altura = ven.getTxtAltura().getText().trim();
-            String ciudad = ven.getTxtCiudad().getText().trim();
-
-            if (nombre.isEmpty()) { ven.getLblErrorNombre().setText("Requerido."); hayErrores = true; }
-            if (apellido.isEmpty()) { ven.getLblErrorApellido().setText("Requerido."); hayErrores = true; }
-            if (dni.isEmpty()) { ven.getLblErrorDni().setText("Requerido."); hayErrores = true; }
-
-            LocalDate fechaNac = null;
-            try {
-                int d = (int) ven.getCbDia().getSelectedItem();
-                int m = Integer.parseInt(ven.getCbMes().getSelectedItem().toString());
-                int a = (int) ven.getCbAnio().getSelectedItem();
-                fechaNac = LocalDate.of(a, m, d);
-            } catch (Exception ex) {
-                ven.getLblErrorFecha().setText("Fecha inválida."); hayErrores = true;
-            }
-
-            if (hayErrores) return;
-
-            try {
-                repositorio.ClienteRepository repo = new repositorio.ClienteRepository(this.em);
-                if (repo.existeDni(dni)) {
-                    ven.getLblErrorDni().setText("Este DNI ya existe.");
-                    return;
-                }
-
-                modelo.Direccion dir = new modelo.Direccion(calle, altura, ciudad, ven.getCbProvincia().getSelectedItem().toString());
-
-                em.getTransaction().begin();
-                repo.guardar(new modelo.Cliente(dni, nombre, apellido, tel, email, fechaNac, dir));
-                em.getTransaction().commit();
-
-                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "CLIENTES",
-                    "El Vendedor '" + vendedorLogueado.getUsername() + "' registró al cliente DNI: " + dni);
-
-                cargarTablaClientes();
-                ven.dispose();
-                vistaPrincipal.mostrarExito("Cliente registrado con éxito.", "Éxito");
-
-            } catch (Exception ex) {
-                if (em.getTransaction().isActive()) em.getTransaction().rollback();
-                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "CLIENTES",
-                    "Error al registrar cliente: " + ex.getMessage());
-            }
-        });
-        ven.setVisible(true);
+    private String escaparJson(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
-    private void abrirFormularioEdicionCliente() {
-        String dni = vistaPrincipal.getDniClienteSeleccionado();
-        if (dni == null) return;
+    private void notificarVentaN8n(modelo.Cliente cliente, double totalVenta) {
+        if (N8N_WEBHOOK_URL == null || N8N_WEBHOOK_URL.isBlank()) return;
 
-        repositorio.ClienteRepository repo = new repositorio.ClienteRepository(this.em);
-        modelo.Cliente cliente = repo.buscarPorDni(dni);
-        if (cliente == null) return;
-
-        RegistroClienteUI ven = new RegistroClienteUI(this.vistaPrincipal);
-        ven.configurarModoEdicionDireccion(cliente);
-        ven.getBtnCancelar().addActionListener(e -> ven.dispose());
-
-        ven.getBtnGuardarCliente().addActionListener(e -> {
-            ven.limpiarErrores();
-
-            String calle = ven.getTxtCalle().getText().trim();
-            String altura = ven.getTxtAltura().getText().trim();
-            String ciudad = ven.getTxtCiudad().getText().trim();
-            String provincia = ven.getCbProvincia().getSelectedItem().toString();
-
+        new Thread(() -> {
             try {
-                em.getTransaction().begin();
+                String jsonPayload = String.format(Locale.US,
+                    "{\"cliente\":\"%s\",\"dni\":\"%s\",\"total\":%.2f}",
+                    escaparJson(cliente.getNombre() + " " + cliente.getApellido()),
+                    escaparJson(cliente.getDni()),
+                    totalVenta
+                );
 
-                if (cliente.getDireccion() == null) {
-                    cliente.setDireccion(new modelo.Direccion(calle, altura, ciudad, provincia));
-                } else {
-                    cliente.getDireccion().setCalle(calle);
-                    cliente.getDireccion().setAltura(altura);
-                    cliente.getDireccion().setCiudad(ciudad);
-                    cliente.getDireccion().setProvincia(provincia);
+                System.out.println("n8n -> Payload: " + jsonPayload);
+
+                HttpClient client = HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .connectTimeout(Duration.ofSeconds(8))
+                    .build();
+
+                HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(N8N_WEBHOOK_URL))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("Content-Type", "application/json; charset=UTF-8")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, java.nio.charset.StandardCharsets.UTF_8))
+                    .build();
+
+                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                System.out.println("Venta enviada a n8n. Código HTTP: " + response.statusCode()
+                    + " - Respuesta: " + response.body());
+
+                if (response.statusCode() >= 400) {
+                    utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "N8N",
+                        "El webhook de n8n respondió con error " + response.statusCode()
+                            + " para el cliente DNI " + cliente.getDni());
                 }
-
-                em.merge(cliente);
-                em.getTransaction().commit();
-
-                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "CLIENTES",
-                    "El Vendedor '" + vendedorLogueado.getUsername() + "' modificó la dirección del cliente DNI: " + dni);
-
-                cargarTablaClientes();
-                ven.dispose();
-                vistaPrincipal.mostrarExito("Dirección actualizada correctamente.", "Edición Exitosa");
-
-            } catch (Exception ex) {
-                if (em.getTransaction().isActive()) em.getTransaction().rollback();
-                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "CLIENTES", "Error al editar cliente: " + ex.getMessage());
-                vistaPrincipal.mostrarError("Error al actualizar la base de datos.", "Error");
+            } catch (java.net.http.HttpTimeoutException ex) {
+                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "N8N",
+                    "Timeout al notificar la venta a n8n (DNI " + cliente.getDni()
+                        + "). La venta se guardó igual en la base de datos.");
+                System.err.println("Timeout en hilo de n8n: " + ex.getMessage());
+            } catch (Throwable ex) {
+                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "N8N",
+                    "Fallo al notificar la venta a n8n: " + ex);
+                ex.printStackTrace();
             }
-        });
-
-        ven.setVisible(true);
+        }).start();
     }
 
-    private void cambiarEstadoCliente(boolean act) {
-        String dniCliente = vistaPrincipal.getDniClienteSeleccionado();
-        if (dniCliente == null) return;
+    // =========================================================================
+    // 4. MIS REPORTES Y EXPORTACIÓN
+    // =========================================================================
 
-        if (vistaPrincipal.confirmarAccion("¿Seguro?", act ? "Reactivar" : "Dar Baja")) {
-            try {
-                repositorio.ClienteRepository repo = new repositorio.ClienteRepository(this.em);
-                modelo.Cliente cliente = repo.buscarPorDni(dniCliente);
+    private String obtenerNombreDefectoReporte() {
+        switch (vistaPrincipal.getIndiceTipoReporte()) {
+            case 0:
+                return "Reporte_Resumen_Diario";
+            case 1:
+                return "Reporte_Top_Productos";
+            case 2:
+                return "Reporte_Categoria_" + vistaPrincipal.getCategoriaReporteSeleccionada();
+            case 3:
+                return "Reporte_Mejores_Clientes";
+            default:
+                return "Reporte_Vendedor";
+        }
+    }
 
-                if (cliente != null) {
-                    em.getTransaction().begin();
-                    cliente.setActivo(act);
-                    repo.actualizar(cliente);
-                    em.getTransaction().commit();
+    private void generarReporte() {
+        String strInicio = vistaPrincipal.getFechaInicioReporteStr();
+        String strFin = vistaPrincipal.getFechaFinReporteStr();
 
-                    vistaPrincipal.actualizarEstadoClienteSeleccionado(act);
+        try {
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            LocalDate fechaInicio = LocalDate.parse(strInicio, fmt);
+            LocalDate fechaFin = LocalDate.parse(strFin, fmt);
 
-                    utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "CLIENTES",
-                        "El Vendedor '" + vendedorLogueado.getUsername() + "' cambió el estado del cliente DNI " + dniCliente + " a " + (act ? "Activo" : "Inactivo"));
-                }
-            } catch (Exception ex) {
-                if (em.getTransaction().isActive()) em.getTransaction().rollback();
-                utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "CLIENTES", "Error al cambiar estado: " + ex.getMessage());
+            int tipoReporte = vistaPrincipal.getIndiceTipoReporte();
+
+            if (tipoReporte == 0) {
+                fechaFin = fechaInicio;
             }
+
+            if (fechaInicio.isAfter(fechaFin)) {
+                vistaPrincipal.mostrarAlerta("La fecha de inicio no puede ser mayor a la fecha de fin.", "Fechas Inválidas");
+                return;
+            }
+
+            LocalDateTime inicioLDT = fechaInicio.atStartOfDay();
+            LocalDateTime finLDT = fechaFin.atTime(23, 59, 59);
+
+            List<Object[]> datos = null;
+
+            if (tipoReporte == 0) {
+                datos = consultarProcedimiento("reporte_resumen_diario", inicioLDT, finLDT);
+                vistaPrincipal.mostrarReporteResumenDiario(datos);
+            } else if (tipoReporte == 1) {
+                datos = consultarProcedimiento("reporte_top_productos", inicioLDT, finLDT);
+                vistaPrincipal.mostrarReporteTopProductos(datos);
+            } else if (tipoReporte == 2) {
+                String categoria = vistaPrincipal.getCategoriaReporteSeleccionada();
+                datos = consultarProcedimientoCategoria(inicioLDT, finLDT, categoria);
+                vistaPrincipal.mostrarReporteRendimientoCategoria(datos, categoria);
+            } else if (tipoReporte == 3) {
+                datos = consultarProcedimiento("reporte_mejores_clientes", inicioLDT, finLDT);
+                vistaPrincipal.mostrarReporteMejoresClientes(datos);
+            }
+
+            boolean hayDatos = datos != null && !datos.isEmpty();
+            vistaPrincipal.getBtnExportarReporte().setEnabled(hayDatos);
+
+        } catch (DateTimeParseException ex) {
+            vistaPrincipal.mostrarError("La fecha seleccionada no existe en el calendario.", "Fecha Inválida");
+        } catch (Exception ex) {
+            vistaPrincipal.mostrarError("Ocurrió un error al generar el reporte: " + ex.getMessage(), "Error");
+        }
+    }
+
+    private List<Object[]> consultarProcedimiento(String nombreSp, LocalDateTime inicio, LocalDateTime fin) {
+        StoredProcedureQuery query = em.createStoredProcedureQuery(nombreSp);
+        query.registerStoredProcedureParameter(1, Long.class, ParameterMode.IN);
+        query.registerStoredProcedureParameter(2, LocalDateTime.class, ParameterMode.IN);
+        query.registerStoredProcedureParameter(3, LocalDateTime.class, ParameterMode.IN);
+
+        query.setParameter(1, this.vendedorLogueado.getId());
+        query.setParameter(2, inicio);
+        query.setParameter(3, fin);
+
+        return query.getResultList();
+    }
+
+    private List<Object[]> consultarProcedimientoCategoria(LocalDateTime inicio, LocalDateTime fin, String categoria) {
+        StoredProcedureQuery query = em.createStoredProcedureQuery("reporte_rendimiento_categoria");
+        query.registerStoredProcedureParameter(1, Long.class, ParameterMode.IN);
+        query.registerStoredProcedureParameter(2, String.class, ParameterMode.IN);
+        query.registerStoredProcedureParameter(3, LocalDateTime.class, ParameterMode.IN);
+        query.registerStoredProcedureParameter(4, LocalDateTime.class, ParameterMode.IN);
+
+        query.setParameter(1, this.vendedorLogueado.getId());
+        query.setParameter(2, categoria);
+        query.setParameter(3, inicio);
+        query.setParameter(4, fin);
+
+        return query.getResultList();
+    }
+
+    private void exportarTablaAExcel(JTable tabla, String nombreArchivoPorDefecto) {
+        if (tabla.getRowCount() == 0) {
+            vistaPrincipal.mostrarAlerta("No hay datos visibles para exportar.", "Aviso");
+            return;
+        }
+
+        File archivo = vistaPrincipal.solicitarArchivoParaGuardar(nombreArchivoPorDefecto);
+        if (archivo == null) return;
+
+        try (org.apache.poi.ss.usermodel.Workbook workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook()) {
+            org.apache.poi.ss.usermodel.Sheet sheet = workbook.createSheet("Reporte");
+
+            org.apache.poi.ss.usermodel.CellStyle estiloCabecera = workbook.createCellStyle();
+            org.apache.poi.ss.usermodel.Font fuenteCabecera = workbook.createFont();
+            fuenteCabecera.setBold(true);
+            estiloCabecera.setFont(fuenteCabecera);
+            estiloCabecera.setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.GREY_25_PERCENT.getIndex());
+            estiloCabecera.setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
+
+            org.apache.poi.ss.usermodel.CellStyle estiloMoneda = workbook.createCellStyle();
+            estiloMoneda.setDataFormat(workbook.createDataFormat().getFormat("$ #,##0.00"));
+
+            org.apache.poi.ss.usermodel.Row filaCabecera = sheet.createRow(0);
+            for (int i = 0; i < tabla.getColumnCount(); i++) {
+                org.apache.poi.ss.usermodel.Cell celda = filaCabecera.createCell(i);
+                celda.setCellValue(tabla.getColumnName(i));
+                celda.setCellStyle(estiloCabecera);
+            }
+
+            for (int i = 0; i < tabla.getRowCount(); i++) {
+                org.apache.poi.ss.usermodel.Row fila = sheet.createRow(i + 1);
+                for (int j = 0; j < tabla.getColumnCount(); j++) {
+                    org.apache.poi.ss.usermodel.Cell celda = fila.createCell(j);
+                    Object valor = tabla.getValueAt(i, j);
+
+                    if (valor != null) {
+                        String texto = valor.toString();
+                        if (texto.trim().startsWith("$")) {
+                            try {
+                                celda.setCellValue(parsearMoneda(texto));
+                                celda.setCellStyle(estiloMoneda);
+                            } catch (Exception e) {
+                                celda.setCellValue(texto);
+                            }
+                        } else {
+                            try {
+                                if (texto.matches("-?\\d+")) {
+                                    celda.setCellValue(Integer.parseInt(texto));
+                                } else {
+                                    celda.setCellValue(texto);
+                                }
+                            } catch (Exception ex) {
+                                celda.setCellValue(texto);
+                            }
+                        }
+                    }
+                }
+            }
+
+            for (int i = 0; i < tabla.getColumnCount(); i++) {
+                sheet.autoSizeColumn(i);
+            }
+
+            try (java.io.FileOutputStream fileOut = new java.io.FileOutputStream(archivo)) {
+                workbook.write(fileOut);
+            }
+
+            vistaPrincipal.mostrarExito("El reporte fue exportado a:\n" + archivo.getAbsolutePath(), "Exportación Exitosa");
+            utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "REPORTES",
+                "El Vendedor '" + vendedorLogueado.getUsername() + "' exportó: " + archivo.getName());
+
+        } catch (Exception ex) {
+            vistaPrincipal.mostrarError("Error al exportar XLSX:\n" + ex.getMessage(), "Error");
         }
     }
 
 
-    // CARGA DE DATOS E IMPRESION DE COMPROBANTES
+    // =========================================================================
+    // UTILIDADES GENERALES (Moneda y Sesión)
+    // =========================================================================
 
-    private void cargarTablaClientes() {
-        List<modelo.Cliente> cls = new repositorio.ClienteRepository(this.em).listarTodos();
-        vistaPrincipal.mostrarClientes(cls);
+    private String formatearMoneda(double monto) {
+        DecimalFormatSymbols simbolos = new DecimalFormatSymbols(new Locale("es", "AR"));
+        simbolos.setGroupingSeparator('.');
+        simbolos.setDecimalSeparator(',');
+        DecimalFormat df = new DecimalFormat("$ #,##0.00", simbolos);
+        return df.format(monto);
     }
 
-    private void cargarTablaProductos() {
-        List<modelo.Producto> prs = new repositorio.ProductoRepository(this.em).listarTodos();
-        vistaPrincipal.mostrarProductos(prs);
-    }
-
-    private void cargarTablaVentas() {
+    private double parsearMoneda(String texto) {
         try {
-            List<modelo.Venta> vts = new repositorio.VentaRepository(this.em).listarPorVendedor(this.vendedorLogueado);
-            vistaPrincipal.mostrarVentas(vts);
-        } catch (Exception e) {}
-    }
-
-    private void abrirDetalleVenta(Long idVenta) {
-        modelo.Venta venta = em.find(modelo.Venta.class, idVenta);
-        if (venta != null) {
-            vistaPrincipal.mostrarDialogoDetalleVenta(venta, this::generarComprobantePDF);
+            String limpio = texto.replace("$", "").replace(" ", "").replace(".", "").replace(",", ".").trim();
+            return Double.parseDouble(limpio);
+        } catch (Exception e) {
+            return 0.0;
         }
     }
 
@@ -602,11 +743,11 @@ public class VendedorController {
             for (modelo.DetalleVenta d : venta.getDetalles()) {
                 tabla.addCell(new com.itextpdf.text.Phrase(d.getProducto().getNombre(), fontNormal));
                 tabla.addCell(new com.itextpdf.text.Phrase(d.getCantidad() + " u.", fontNormal));
-                tabla.addCell(new com.itextpdf.text.Phrase(String.format("$%.2f", d.getSubtotal()), fontNormal));
+                tabla.addCell(new com.itextpdf.text.Phrase(formatearMoneda(d.getSubtotal()), fontNormal));
             }
             documento.add(tabla);
 
-            com.itextpdf.text.Paragraph total = new com.itextpdf.text.Paragraph("\nTOTAL ABONADO: $" + String.format("%.2f", venta.getTotal()), fontTitulo);
+            com.itextpdf.text.Paragraph total = new com.itextpdf.text.Paragraph("\nTOTAL ABONADO: " + formatearMoneda(venta.getTotal()), fontTitulo);
             total.setAlignment(com.itextpdf.text.Element.ALIGN_RIGHT);
             documento.add(total);
             documento.add(new com.itextpdf.text.Paragraph("\n\n*** Gracias por su compra en Nexcell ***", fontNormal));

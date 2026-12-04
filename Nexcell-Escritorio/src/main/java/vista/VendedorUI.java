@@ -5,10 +5,12 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.io.File;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -24,11 +26,13 @@ public class VendedorUI extends JFrame {
     private JButton btnEditarCliente;
 
     // Componentes de Productos
+    private JComboBox<String> comboCriterioProducto;
     private JTextField buscarProductoField;
     private JButton btnBuscarProducto;
+    private JPopupMenu menuSugerenciasProductos;
     private JTable tablaProductos;
 
-    // Botón general
+    // Boton general
     private JButton btnCerrarSesion;
 
     // Componentes de Ventas
@@ -88,7 +92,6 @@ public class VendedorUI extends JFrame {
         tablaReportes.setAutoCreateRowSorter(true);
 
         configurarFiltroBusqueda(buscarClienteField, btnBuscarCliente, tablaClientes);
-        configurarFiltroBusqueda(buscarProductoField, btnBuscarProducto, tablaProductos);
         configurarFiltroBusqueda(buscarVentaField, btnBuscarVenta, tablaVentas);
 
         java.awt.event.MouseAdapter deseleccionador = new java.awt.event.MouseAdapter() {
@@ -106,9 +109,12 @@ public class VendedorUI extends JFrame {
 
         tablaClientes.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                int f = tablaClientes.getSelectedRow();
-                if (f != -1) {
-                    boolean activo = tablaClientes.getValueAt(f, 5).toString().equalsIgnoreCase("Activo");
+                int fVista = tablaClientes.getSelectedRow();
+                if (fVista != -1) {
+                    int fModelo = tablaClientes.convertRowIndexToModel(fVista);
+                    Object estadoObj = tablaClientes.getModel().getValueAt(fModelo, 5);
+                    boolean activo = estadoObj != null && estadoObj.toString().equalsIgnoreCase("Activo");
+
                     btnBajaCliente.setVisible(activo);
                     btnAltaCliente.setVisible(!activo);
                     btnEditarCliente.setVisible(true);
@@ -121,7 +127,17 @@ public class VendedorUI extends JFrame {
         });
     }
 
-    // EVENTOS DELEGADOS Y RENDERIZADO DE DATOS (Llamados por el Controlador)
+    // FORMATEADOR DE MONEDA CON PUNTOS PARA MILES Y COMA PARA DECIMALES
+
+    private String formatearMonedaUI(double monto) {
+        DecimalFormatSymbols simbolos = new DecimalFormatSymbols(new Locale("es", "AR"));
+        simbolos.setGroupingSeparator('.');
+        simbolos.setDecimalSeparator(',');
+        DecimalFormat df = new DecimalFormat("$ #,##0.00", simbolos);
+        return df.format(monto);
+    }
+
+    // EVENTOS DELEGADOS Y RENDERIZADO DE DATOS
 
     public void alHacerDobleClicEnVenta(Consumer<Long> accion) {
         tablaVentas.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -167,7 +183,7 @@ public class VendedorUI extends JFrame {
         mod.setRowCount(0);
         for (modelo.Producto p : productos) {
             mod.addRow(new Object[]{
-                p.getId(), p.getCategoria(), p.getNombre(), p.getStock(), String.format("$%.2f", p.getPrecio())
+                p.getId(), p.getCategoria(), p.getNombre(), p.getStock(), formatearMonedaUI(p.getPrecio())
             });
         }
     }
@@ -180,12 +196,12 @@ public class VendedorUI extends JFrame {
             int cant = v.getDetalles().size();
             String desc = cant == 1 ? v.getDetalles().get(0).getProducto().getNombre() : cant + " art. (Varios)";
             mod.addRow(new Object[]{
-                v.getId(), v.getFecha().format(fmt), v.getCliente().getDni(), desc, String.format("$%.2f", v.getTotal())
+                v.getId(), v.getFecha().format(fmt), v.getCliente().getDni(), desc, formatearMonedaUI(v.getTotal())
             });
         }
     }
 
-    // --- RENDERIZADO DE REPORTES EN LA VISTA ---
+    // RENDERIZADO DE REPORTES
 
     public void mostrarReporteResumenDiario(List<Object[]> resultados) {
         DefaultTableModel modelo = (DefaultTableModel) tablaReportes.getModel();
@@ -202,9 +218,9 @@ public class VendedorUI extends JFrame {
             double total = ((Number) fila[2]).doubleValue();
 
             granTotal += total;
-            modelo.addRow(new Object[]{fechaStr, tickets + " ventas", String.format("$%.2f", total)});
+            modelo.addRow(new Object[]{fechaStr, tickets + " ventas", formatearMonedaUI(total)});
         }
-        lblTotalReporte.setText(String.format("Facturación Periodo: $%.2f", granTotal));
+        lblTotalReporte.setText("Facturación Periodo: " + formatearMonedaUI(granTotal));
     }
 
     public void mostrarReporteTopProductos(List<Object[]> resultados) {
@@ -220,9 +236,9 @@ public class VendedorUI extends JFrame {
             double total = ((Number) fila[3]).doubleValue();
 
             granTotal += total;
-            modelo.addRow(new Object[]{producto, categoria, unidades + " u.", String.format("$%.2f", total)});
+            modelo.addRow(new Object[]{producto, categoria, unidades, formatearMonedaUI(total)});
         }
-        lblTotalReporte.setText(String.format("Ingreso por estos productos: $%.2f", granTotal));
+        lblTotalReporte.setText("Ingreso por estos productos: " + formatearMonedaUI(granTotal));
     }
 
     public void mostrarReporteRendimientoCategoria(List<Object[]> resultados, String categoria) {
@@ -232,11 +248,12 @@ public class VendedorUI extends JFrame {
 
         double granTotal = 0;
         for (Object[] fila : resultados) {
+            int unidades = ((Number) fila[1]).intValue();
             double ingresos = ((Number) fila[2]).doubleValue();
             granTotal += ingresos;
-            modelo.addRow(new Object[]{fila[0], fila[1], String.format("$%.2f", ingresos)});
+            modelo.addRow(new Object[]{fila[0], unidades, formatearMonedaUI(ingresos)});
         }
-        lblTotalReporte.setText(String.format("Total en Categoría: $%.2f", granTotal));
+        lblTotalReporte.setText("Total en Categoría: " + formatearMonedaUI(granTotal));
     }
 
     public void mostrarReporteMejoresClientes(List<Object[]> resultados) {
@@ -246,38 +263,17 @@ public class VendedorUI extends JFrame {
 
         for (Object[] fila : resultados) {
             String nombreCompleto = fila[1] + " " + fila[2];
+            int compras = ((Number) fila[3]).intValue();
             double gastado = ((Number) fila[4]).doubleValue();
-            modelo.addRow(new Object[]{fila[0], nombreCompleto, fila[3], String.format("$%.2f", gastado)});
+            modelo.addRow(new Object[]{fila[0], nombreCompleto, compras, formatearMonedaUI(gastado)});
         }
         lblTotalReporte.setText("Ranking de Fidelización (Clientes del Vendedor)");
     }
 
-    public List<String[]> obtenerDatosTablaReportes() {
-        List<String[]> datos = new ArrayList<>();
-        int cols = tablaReportes.getColumnCount();
-        if (tablaReportes.getRowCount() == 0) return datos;
-
-        String[] headers = new String[cols];
-        for (int i = 0; i < cols; i++) {
-            headers[i] = tablaReportes.getColumnName(i);
-        }
-        datos.add(headers);
-
-        for (int i = 0; i < tablaReportes.getRowCount(); i++) {
-            String[] fila = new String[cols];
-            for (int j = 0; j < cols; j++) {
-                Object val = tablaReportes.getValueAt(i, j);
-                fila[j] = val != null ? val.toString() : "";
-            }
-            datos.add(fila);
-        }
-        return datos;
-    }
-
-    // --- SUB-VENTANA DE DETALLE DE VENTA ---
+    // SUB-VENTANA DE DETALLE DE VENTA
 
     public void mostrarDialogoDetalleVenta(modelo.Venta venta, Consumer<modelo.Venta> accionDescargarPdf) {
-        JDialog dialogo = new JDialog(this, "Detalle de Venta #" + venta.getId(), true);
+        JDialog dialogo = new JDialog(this, "Detalle de Factura #" + venta.getId(), true);
         dialogo.setSize(550, 450);
         dialogo.setLocationRelativeTo(this);
         dialogo.setLayout(new BorderLayout(15, 15));
@@ -299,7 +295,7 @@ public class VendedorUI extends JFrame {
             modDetalle.addRow(new Object[]{
                 dv.getProducto().getNombre(),
                 dv.getCantidad() + " u.",
-                String.format("$%.2f", dv.getSubtotal())
+                formatearMonedaUI(dv.getSubtotal())
             });
         }
 
@@ -312,7 +308,7 @@ public class VendedorUI extends JFrame {
         JPanel panelInferior = new JPanel(new BorderLayout());
         panelInferior.setBorder(BorderFactory.createEmptyBorder(10, 15, 15, 15));
 
-        JLabel lblTotal = new JLabel("TOTAL ABONADO: $" + String.format("%.2f", venta.getTotal()));
+        JLabel lblTotal = new JLabel("TOTAL ABONADO: " + formatearMonedaUI(venta.getTotal()));
         lblTotal.setFont(new Font("Segoe UI", Font.BOLD, 16));
         lblTotal.setForeground(new Color(40, 167, 69));
 
@@ -327,7 +323,7 @@ public class VendedorUI extends JFrame {
         dialogo.setVisible(true);
     }
 
-    // --- UTILIDADES DE INTERACCIÓN CON EL USUARIO (Sin exponer constantes Swing) ---
+    // UTILIDADES DE INTERACCION CON EL USUARIO
 
     public void mostrarExito(String mensaje, String titulo) {
         JOptionPane.showMessageDialog(this, mensaje, titulo, JOptionPane.INFORMATION_MESSAGE);
@@ -345,19 +341,28 @@ public class VendedorUI extends JFrame {
         return JOptionPane.showConfirmDialog(this, mensaje, titulo, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 
-    public File seleccionarArchivoCSVGuardar() {
-        JFileChooser fileChooser = new JFileChooser();
-        fileChooser.setDialogTitle("Guardar Reporte Excel (CSV)");
-        fileChooser.setSelectedFile(new File("Nexcell_Reporte_" + System.currentTimeMillis() + ".csv"));
-        if (fileChooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
-            return fileChooser.getSelectedFile();
+    public File solicitarArchivoParaGuardar(String nombrePorDefecto) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Guardar Reporte Excel (.xlsx)");
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Archivos de Excel (*.xlsx)", "xlsx"));
+        chooser.setSelectedFile(new File(nombrePorDefecto + ".xlsx"));
+
+        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File archivo = chooser.getSelectedFile();
+            if (!archivo.getName().toLowerCase().endsWith(".xlsx")) {
+                archivo = new File(archivo.getAbsolutePath() + ".xlsx");
+            }
+            return archivo;
         }
         return null;
     }
 
     public String getDniClienteSeleccionado() {
-        int fila = tablaClientes.getSelectedRow();
-        return fila != -1 ? tablaClientes.getValueAt(fila, 0).toString() : null;
+        int filaVista = tablaClientes.getSelectedRow();
+        if (filaVista == -1) return null;
+        int filaModelo = tablaClientes.convertRowIndexToModel(filaVista);
+        Object val = tablaClientes.getModel().getValueAt(filaModelo, 0);
+        return val != null ? val.toString() : null;
     }
 
     public Long getIdVentaSeleccionada() {
@@ -381,9 +386,7 @@ public class VendedorUI extends JFrame {
         return comboCategoriasReporte.getSelectedItem().toString();
     }
 
-    // =========================================================================
-    // CONSTRUCCIÓN DE PANELES INTERNOS Y FILTROS VISUALES
-    // =========================================================================
+    // CONSTRUCCION DE PANELES INTERNOS Y FILTROS VISUALES
 
     private void configurarFiltroBusqueda(JTextField campo, JButton boton, JTable tabla) {
         Runnable accionFiltrar = () -> {
@@ -437,9 +440,20 @@ public class VendedorUI extends JFrame {
 
     private JPanel crearPanelProductos() {
         JPanel panel = crearPanelBase();
+
+        comboCriterioProducto = new JComboBox<>(new String[]{"Modelo", "Categoría"});
         buscarProductoField = new JTextField(20);
         btnBuscarProducto = crearBotonWeb("Buscar");
-        JPanel panelBusqueda = crearBarraBusqueda("Filtrar modelo:", buscarProductoField, btnBuscarProducto);
+        menuSugerenciasProductos = new JPopupMenu();
+        menuSugerenciasProductos.setFocusable(false);
+
+        JPanel panelBusqueda = new JPanel(new FlowLayout(FlowLayout.LEFT, GAP_HORIZONTAL, 0));
+        JLabel lbl = new JLabel("Filtrar por:");
+        lbl.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        panelBusqueda.add(lbl);
+        panelBusqueda.add(comboCriterioProducto);
+        panelBusqueda.add(buscarProductoField);
+        panelBusqueda.add(btnBuscarProducto);
 
         String[] columnas = {"ID", "Categoría", "Modelo", "Stock", "Precio"};
         tablaProductos = new JTable(new DefaultTableModel(new Object[][]{}, columnas) {
@@ -458,12 +472,12 @@ public class VendedorUI extends JFrame {
         JPanel panel = crearPanelBase();
         buscarVentaField = new JTextField(20);
         btnBuscarVenta = crearBotonWeb("Buscar");
-        JPanel panelBusqueda = crearBarraBusqueda("Buscar ID Venta:", buscarVentaField, btnBuscarVenta);
+        JPanel panelBusqueda = crearBarraBusqueda("Buscar Factura ID:", buscarVentaField, btnBuscarVenta);
 
         btnAbrirFormularioVenta = crearBotonWeb("Nueva Venta");
         JPanel panelAcciones = crearBarraAcciones(btnAbrirFormularioVenta);
 
-        String[] columnas = {"ID Venta", "Fecha", "DNI Cliente", "Producto", "Total"};
+        String[] columnas = {"Factura ID", "Fecha", "DNI Cliente", "Producto", "Total"};
         tablaVentas = new JTable(new DefaultTableModel(new Object[][]{}, columnas) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
         });
@@ -529,18 +543,32 @@ public class VendedorUI extends JFrame {
         cbAnioFin.setEnabled(false);
 
         btnGenerarReporte = crearBotonWeb("Generar Reporte");
-        btnExportarReporte = crearBotonWeb("Exportar a Excel");
 
-        JPanel panelFiltros = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        panelFiltros.add(new JLabel("Métrica:"));
-        panelFiltros.add(comboTipoReporte);
-        panelFiltros.add(comboCategoriasReporte);
-        panelFiltros.add(new JLabel("Desde:"));
-        panelFiltros.add(crearAgrupacionFecha(cbDiaInicio, cbMesInicio, cbAnioInicio));
-        panelFiltros.add(new JLabel("Hasta:"));
-        panelFiltros.add(crearAgrupacionFecha(cbDiaFin, cbMesFin, cbAnioFin));
-        panelFiltros.add(btnGenerarReporte);
-        panelFiltros.add(btnExportarReporte);
+        btnExportarReporte = crearBotonWeb("Excel");
+        btnExportarReporte.setBackground(new Color(40, 167, 69));
+        btnExportarReporte.setForeground(Color.WHITE);
+        btnExportarReporte.setOpaque(true);
+        btnExportarReporte.setEnabled(false);
+
+        // --- FILA DE ARRIBA (Filtros de búsqueda y botón generar) ---
+        JPanel panelFiltrosArriba = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        panelFiltrosArriba.add(new JLabel("Métrica:"));
+        panelFiltrosArriba.add(comboTipoReporte);
+        panelFiltrosArriba.add(comboCategoriasReporte);
+        panelFiltrosArriba.add(new JLabel("Desde:"));
+        panelFiltrosArriba.add(crearAgrupacionFecha(cbDiaInicio, cbMesInicio, cbAnioInicio));
+        panelFiltrosArriba.add(new JLabel("Hasta:"));
+        panelFiltrosArriba.add(crearAgrupacionFecha(cbDiaFin, cbMesFin, cbAnioFin));
+        panelFiltrosArriba.add(btnGenerarReporte);
+
+        // --- FILA DE ABAJO (Botón de Excel) ---
+        JPanel panelFiltrosAbajo = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        panelFiltrosAbajo.add(btnExportarReporte);
+
+        // --- CONTENEDOR AGRUPADO ---
+        JPanel panelContenedorFiltros = new JPanel(new BorderLayout(0, 10)); // 10px de separación entre renglones
+        panelContenedorFiltros.add(panelFiltrosArriba, BorderLayout.NORTH);
+        panelContenedorFiltros.add(panelFiltrosAbajo, BorderLayout.SOUTH);
 
         tablaReportes = new JTable(new DefaultTableModel(new Object[][]{}, new String[]{"-"})) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
@@ -549,14 +577,15 @@ public class VendedorUI extends JFrame {
         JScrollPane scroll = new JScrollPane(tablaReportes);
         scroll.setBorder(BorderFactory.createEmptyBorder());
 
-        lblTotalReporte = new JLabel("Total Periodo: $0.00");
+        lblTotalReporte = new JLabel("Total Periodo: $ 0,00");
         lblTotalReporte.setFont(new Font("Segoe UI", Font.BOLD, 18));
         lblTotalReporte.setForeground(new Color(40, 167, 69));
 
         JPanel panelInferior = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         panelInferior.add(lblTotalReporte);
 
-        panel.add(crearEncabezado("Mis Estadísticas", panelFiltros, null), BorderLayout.NORTH);
+        // Pasamos el panelContenedorFiltros al encabezado en lugar del panelFiltros de una sola línea
+        panel.add(crearEncabezado("Mis Estadísticas", panelContenedorFiltros, null), BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);
         panel.add(panelInferior, BorderLayout.SOUTH);
 
@@ -623,7 +652,44 @@ public class VendedorUI extends JFrame {
         return null;
     }
 
-    // Getters de botones para vincular acciones
+    public void inicializarAutocompletadoProductos(java.util.function.Function<String, List<Object[]>> buscadorSugerencias) {
+        buscarProductoField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void actualizar() {
+                String texto = buscarProductoField.getText().trim();
+                menuSugerenciasProductos.setVisible(false);
+                menuSugerenciasProductos.removeAll();
+                if (texto.isEmpty()) return;
+
+                List<Object[]> resultados = buscadorSugerencias.apply(texto);
+                if (resultados == null || resultados.isEmpty()) return;
+
+                String criterio = comboCriterioProducto.getSelectedItem().toString();
+                for (Object[] fila : resultados) {
+                    String valorPrincipal = criterio.equals("Modelo") ? fila[1].toString() : fila[2].toString();
+                    String etiqueta = fila[1] + " | " + fila[2] + " (Stock: " + fila[3] + ")";
+                    JMenuItem item = new JMenuItem(etiqueta);
+                    item.addActionListener(e -> {
+                        buscarProductoField.setText(valorPrincipal);
+                        menuSugerenciasProductos.setVisible(false);
+                        btnBuscarProducto.doClick();
+                    });
+                    menuSugerenciasProductos.add(item);
+                }
+                menuSugerenciasProductos.show(buscarProductoField, 0, buscarProductoField.getHeight());
+            }
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { actualizar(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { actualizar(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { actualizar(); }
+        });
+    }
+
+    // GETTERS PARA CONTROLADORES
+
+    public JTable getTablaReportes() { return tablaReportes; }
+    public JComboBox<String> getComboCriterioProducto() { return comboCriterioProducto; }
+    public JTextField getBuscarProductoField() { return buscarProductoField; }
+    public JButton getBtnBuscarProducto() { return btnBuscarProducto; }
+    public JTable getTablaProductos() { return tablaProductos; }
     public JButton getBtnAbrirFormularioCliente() { return btnAbrirFormularioCliente; }
     public JButton getBtnBajaCliente() { return btnBajaCliente; }
     public JButton getBtnAltaCliente() { return btnAltaCliente; }

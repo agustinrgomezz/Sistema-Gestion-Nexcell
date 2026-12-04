@@ -1,6 +1,8 @@
 package vista;
 
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.ArrayList;
@@ -11,6 +13,10 @@ public class RegistroVentaUI extends JDialog {
     private JTextField dniClienteField;
     private JButton btnVerificarCliente;
     private JLabel lblNombreCliente;
+
+    // Nuevos componentes para la búsqueda
+    private JTextField buscarProductoField;
+    private List<modelo.Producto> listaProductosOriginal;
 
     private JComboBox<String> productoBox;
     private JTextField cantidadField;
@@ -23,7 +29,7 @@ public class RegistroVentaUI extends JDialog {
 
     public RegistroVentaUI(JFrame parent) {
         super(parent, "Registrar Nueva Venta", true);
-        setSize(650, 600);
+        setSize(650, 680); // Aumenté un poco el alto para que entre el nuevo campo cómodamente
         setLocationRelativeTo(parent);
         setResizable(false);
 
@@ -36,12 +42,13 @@ public class RegistroVentaUI extends JDialog {
 
         JPanel panelForm = new JPanel(new GridBagLayout());
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(8, 5, 8, 5);
+        gbc.insets = new Insets(6, 5, 6, 5);
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.anchor = GridBagConstraints.WEST;
 
         Font fuenteLabel = new Font("Segoe UI", Font.PLAIN, 14);
 
+        // Fila 0: DNI y Verificar
         gbc.gridx = 0; gbc.gridy = 0;
         JLabel lblDni = new JLabel("DNI del Cliente:");
         lblDni.setFont(fuenteLabel);
@@ -56,16 +63,36 @@ public class RegistroVentaUI extends JDialog {
         btnVerificarCliente.setCursor(new Cursor(Cursor.HAND_CURSOR));
         panelForm.add(btnVerificarCliente, gbc);
 
+        // Fila 1: Estado del Cliente
         gbc.gridx = 1; gbc.gridy = 1; gbc.gridwidth = 2;
         lblNombreCliente = new JLabel("Cliente no verificado.");
         lblNombreCliente.setForeground(Color.GRAY);
         lblNombreCliente.setFont(new Font("Segoe UI", Font.ITALIC, 13));
         panelForm.add(lblNombreCliente, gbc);
 
+        // Fila 2: Separador
         gbc.gridx = 0; gbc.gridy = 2; gbc.gridwidth = 3;
         panelForm.add(new JSeparator(), gbc);
 
+        // Fila 3: BUSCADOR DE PRODUCTO (NUEVO)
         gbc.gridx = 0; gbc.gridy = 3; gbc.gridwidth = 1;
+        JLabel lblBuscar = new JLabel("Buscar Producto:");
+        lblBuscar.setFont(fuenteLabel);
+        panelForm.add(lblBuscar, gbc);
+
+        gbc.gridx = 1; gbc.gridwidth = 2;
+        buscarProductoField = new JTextField(15);
+        panelForm.add(buscarProductoField, gbc);
+
+        // Agregamos el listener para que filtre el ComboBox mientras se escribe
+        buscarProductoField.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { filtrarComboProductos(); }
+            public void removeUpdate(DocumentEvent e) { filtrarComboProductos(); }
+            public void changedUpdate(DocumentEvent e) { filtrarComboProductos(); }
+        });
+
+        // Fila 4: Producto (ComboBox)
+        gbc.gridx = 0; gbc.gridy = 4; gbc.gridwidth = 1;
         JLabel lblProd = new JLabel("Producto:");
         lblProd.setFont(fuenteLabel);
         panelForm.add(lblProd, gbc);
@@ -74,7 +101,8 @@ public class RegistroVentaUI extends JDialog {
         productoBox = new JComboBox<>(new String[]{"Cargando productos..."});
         panelForm.add(productoBox, gbc);
 
-        gbc.gridx = 0; gbc.gridy = 4; gbc.gridwidth = 1;
+        // Fila 5: Cantidad y Botón Agregar
+        gbc.gridx = 0; gbc.gridy = 5; gbc.gridwidth = 1;
         JLabel lblCant = new JLabel("Cantidad:");
         lblCant.setFont(fuenteLabel);
         panelForm.add(lblCant, gbc);
@@ -91,6 +119,7 @@ public class RegistroVentaUI extends JDialog {
         JPanel panelCentro = new JPanel(new BorderLayout(0, 15));
         panelCentro.add(panelForm, BorderLayout.NORTH);
 
+        // Tabla del Carrito
         String[] columnasCarrito = {"ID", "Producto", "Precio Unit.", "Cantidad", "Subtotal"};
         DefaultTableModel modeloCarrito = new DefaultTableModel(null, columnasCarrito) {
             @Override
@@ -106,6 +135,7 @@ public class RegistroVentaUI extends JDialog {
 
         panelPrincipal.add(panelCentro, BorderLayout.CENTER);
 
+        // Panel Inferior (Totales y Botón de Confirmar)
         JPanel panelBoton = new JPanel(new BorderLayout());
 
         JPanel panelIzquierdoInferior = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -131,6 +161,7 @@ public class RegistroVentaUI extends JDialog {
 
         add(panelPrincipal);
 
+        // Evento para mostrar el botón de eliminar al seleccionar una fila
         tablaCarrito.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 btnEliminarDelCarrito.setVisible(tablaCarrito.getSelectedRow() != -1);
@@ -138,15 +169,42 @@ public class RegistroVentaUI extends JDialog {
         });
     }
 
+    // --- NUEVO MÉTODO PARA CARGAR Y FILTRAR PRODUCTOS ---
     public void cargarProductosDisponibles(List<modelo.Producto> productos) {
+        this.listaProductosOriginal = productos;
+        filtrarComboProductos(); // Inicializa el ComboBox completo la primera vez
+    }
+
+    private void filtrarComboProductos() {
+        if (listaProductosOriginal == null) return;
+
+        String textoBusqueda = buscarProductoField.getText().trim().toLowerCase();
+
         productoBox.removeAllItems();
         productoBox.addItem("Seleccionar...");
-        for (modelo.Producto p : productos) {
+
+        int cantidadMostrada = 0; // Iniciamos el contador
+
+        for (modelo.Producto p : listaProductosOriginal) {
             if (p.isEstado() && p.getStock() > 0) {
-                productoBox.addItem(p.getId() + " - " + p.getNombre() + " (Stock: " + p.getStock() + ")");
+
+                // Usamos startsWith para búsqueda estricta al inicio
+                if (textoBusqueda.isEmpty() ||
+                    p.getNombre().toLowerCase().startsWith(textoBusqueda) ||
+                    String.valueOf(p.getId()).startsWith(textoBusqueda)) {
+
+                    productoBox.addItem(p.getId() + " - " + p.getNombre() + " (Stock: " + p.getStock() + ")");
+                    cantidadMostrada++; // Sumamos 1 por cada producto agregado
+
+                    // Si ya llegamos a 8 productos, cortamos la búsqueda
+                    if (cantidadMostrada >= 8) {
+                        break;
+                    }
+                }
             }
         }
     }
+    // -----------------------------------------------------
 
     public void mostrarClienteValidado(String dni, String nombreCompleto, boolean esNuevo) {
         dniClienteField.setText(dni);
@@ -158,7 +216,9 @@ public class RegistroVentaUI extends JDialog {
     public Long getIdProductoSeleccionado() {
         if (productoBox.getSelectedIndex() <= 0) return null;
         String item = (String) productoBox.getSelectedItem();
-        return Long.parseLong(item.split(" - ")[0]);
+        if (item == null || !item.contains(" - ")) return null;
+        // Se corrige el split para asegurar que corte justo en el guion
+        return Long.parseLong(item.split(" - ")[0].trim());
     }
 
     public int obtenerCantidadEnCarritoParaProducto(Long idProducto) {
@@ -176,6 +236,9 @@ public class RegistroVentaUI extends JDialog {
         DefaultTableModel mod = (DefaultTableModel) tablaCarrito.getModel();
         mod.addRow(new Object[]{id, nombre, precio, cantidad, subtotal});
         recalcularYMostrarTotal();
+
+        // Limpiamos el buscador y cantidad tras agregar
+        buscarProductoField.setText("");
         productoBox.setSelectedIndex(0);
         cantidadField.setText("");
     }
@@ -208,11 +271,11 @@ public class RegistroVentaUI extends JDialog {
         List<Object[]> items = new ArrayList<>();
         for (int i = 0; i < tablaCarrito.getRowCount(); i++) {
             items.add(new Object[]{
-                tablaCarrito.getValueAt(i, 0), // ID
-                tablaCarrito.getValueAt(i, 1), // Nombre
-                tablaCarrito.getValueAt(i, 2), // Precio
-                tablaCarrito.getValueAt(i, 3), // Cantidad
-                tablaCarrito.getValueAt(i, 4)  // Subtotal
+                tablaCarrito.getValueAt(i, 0),
+                tablaCarrito.getValueAt(i, 1),
+                tablaCarrito.getValueAt(i, 2),
+                tablaCarrito.getValueAt(i, 3),
+                tablaCarrito.getValueAt(i, 4)
             });
         }
         return items;

@@ -22,7 +22,7 @@ public class BackupController {
     private ScheduledExecutorService planificador;
 
     private final String DB_USER = "root";
-    private final String DB_PASS = "MessiElMasMejor123";
+    private final String DB_PASS = System.getenv().getOrDefault("NEXCELL_DB_PASS", "");
     private final String DB_NAME = "nexcell_db";
 
     private final String CMD_MYSQLDUMP = "C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysqldump.exe";
@@ -75,34 +75,9 @@ public class BackupController {
             writerPs.write("$carpeta = 'C:\\backups_nexcell'\n");
             writerPs.write("$archivo = \"$carpeta\\backup_auto_$fecha.sql\"\n\n");
 
-            writerPs.write(String.format("& \"%s\" -h 127.0.0.1 -P 3307 -u %s --password=\"%s\" %s -r $archivo\n\n",
-                CMD_MYSQLDUMP, DB_USER, DB_PASS, DB_NAME));
-
-            writerPs.write("$SmtpServer = 'smtp.gmail.com'\n");
-            writerPs.write("$SmtpPort = 587\n");
-            writerPs.write("$Username = 'agustin552689@gmail.com'\n");
-            writerPs.write("$Password = 'clewkexbrypxmldd'\n");
-            writerPs.write("$Destino = 'agusagomez19@gmail.com'\n\n");
-
-            writerPs.write("$Message = New-Object System.Net.Mail.MailMessage\n");
-            writerPs.write("$Message.From = $Username\n");
-            writerPs.write("$Message.To.Add($Destino)\n");
-            writerPs.write("$SMTPClient = New-Object Net.Mail.SmtpClient($SmtpServer, $SmtpPort)\n");
-            writerPs.write("$SMTPClient.EnableSsl = $true\n");
-            writerPs.write("$SMTPClient.Credentials = New-Object System.Net.NetworkCredential($Username, $Password)\n\n");
-
-            writerPs.write("if (Test-Path $archivo) {\n");
-            writerPs.write("    $Message.Subject = \"Nexcell - Backup Exitoso ($fecha)\"\n");
-            writerPs.write("    $Message.Body = \"El respaldo se realizo correctamente. Se adjunta el archivo de seguridad SQL.\"\n");
-            writerPs.write("    $Attachment = New-Object System.Net.Mail.Attachment($archivo)\n");
-            writerPs.write("    $Message.Attachments.Add($Attachment)\n");
-            writerPs.write("    $SMTPClient.Send($Message)\n");
-            writerPs.write("    $Attachment.Dispose()\n");
-            writerPs.write("} else {\n");
-            writerPs.write("    $Message.Subject = \"Nexcell - ERROR CRITICO DE BACKUP ($fecha)\"\n");
-            writerPs.write("    $Message.Body = \"ATENCION: Fallo la comunicacion con MySQL. No se pudo crear el archivo de respaldo.\"\n");
-            writerPs.write("    $SMTPClient.Send($Message)\n");
-            writerPs.write("}\n");
+            writerPs.write("$env:MYSQL_PWD = $env:NEXCELL_DB_PASS\n");
+            writerPs.write(String.format("& \"%s\" -h 127.0.0.1 -P 3307 -u %s %s -r $archivo\n",
+                CMD_MYSQLDUMP, DB_USER, DB_NAME));
             writerPs.close();
 
             String rutaXml = carpetaDestino + "\\tarea_backup.xml";
@@ -128,7 +103,7 @@ public class BackupController {
                 utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "BACKUP",
                     "El Administrador programó un backup automático para la fecha: " + fechaVisual);
                 vista.mostrarMensaje("Backup Empresarial Configurado: " + fechaVisual +
-                    "\n\nSe realizará la copia local y se enviará por correo automáticamente al finalizar.", "Éxito", 1);
+                    "\n\nLa copia se guardará en C:\\backups_nexcell.", "Éxito", 1);
             } else {
                 utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ERROR, "BACKUP",
                     "Fallo al programar backup en Windows. Posible falta de permisos de Administrador.");
@@ -154,19 +129,16 @@ public class BackupController {
             comando.add("-u");
             comando.add(DB_USER);
 
-            if (!DB_PASS.isEmpty()) {
-                comando.add("--password=" + DB_PASS);
-            }
-
             comando.add(DB_NAME);
             comando.add("-r");
             comando.add(ruta);
 
-            ProcessBuilder pb = new ProcessBuilder(comando);
+            ProcessBuilder pb = new ProcessBuilder(comando); //Se encarga de escribir los datos para el backup
             pb.redirectErrorStream(true);
-            Process proceso = pb.start();
+            pb.environment().put("MYSQL_PWD", DB_PASS);
+            Process proceso = pb.start();//Se encarga de iniciar el proceso de backup
 
-            // CORRECCIÓN: Cierre automático del flujo con try-with-resources para prevenir fugas de memoria
+            // Cierre automático del flujo con try-with-resources para prevenir fugas de memoria
             StringBuilder errorReal = new StringBuilder();
             try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(proceso.getInputStream()))) {
                 String linea;
@@ -237,19 +209,16 @@ public class BackupController {
             comando.add("-u");
             comando.add(DB_USER);
 
-            if (!DB_PASS.isEmpty()) {
-                comando.add("--password=" + DB_PASS);
-            }
-
             comando.add(DB_NAME);
 
             ProcessBuilder pb = new ProcessBuilder(comando);
             pb.redirectInput(new java.io.File(ruta));
             pb.redirectErrorStream(true);
+            pb.environment().put("MYSQL_PWD", DB_PASS);
 
             Process proceso = pb.start();
 
-            // CORRECCIÓN: Cierre automático del flujo con try-with-resources para prevenir fugas de memoria
+            // Cierre automático del flujo con try-with-resources para prevenir fugas de memoria
             StringBuilder errorReal = new StringBuilder();
             try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(proceso.getInputStream()))) {
                 String linea;

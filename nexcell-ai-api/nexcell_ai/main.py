@@ -3,7 +3,6 @@ Nexcell AI Agent - FastAPI Application v2
 Arquitectura modular async con Function Calling, multi-tools, health checks.
 """
 import logging
-import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -11,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from nexcell_ai.api.routes import router as api_router
-from nexcell_ai.database import DatabaseManager, DBConfig, get_db_manager
+from nexcell_ai.database import get_db_manager
 
 # Configurar logging estructurado
 logging.basicConfig(
@@ -20,39 +19,27 @@ logging.basicConfig(
 )
 logger = logging.getLogger("nexcell_ai")
 
-# Variable global para DB manager
-_db_manager: DatabaseManager | None = None
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Gestión de ciclo de vida: startup y shutdown."""
-    global _db_manager
-
-    # --- STARTUP ---
     logger.info("🚀 Iniciando Nexcell AI Agent v2...")
+    db = None
 
     try:
-        # Inicializar pool de BD
-        config = DBConfig.from_env()
-        _db_manager = DatabaseManager(config)
-        await _db_manager.connect()
-        logger.info(f"✅ BD conectada: {config.dialect}://{config.host}:{config.port}/{config.database}")
-
-        # Verificar salud inicial
-        healthy = await _db_manager.health_check()
+        # Mismo manager que usan las tools: un solo pool de conexiones
+        db = await get_db_manager()
+        healthy = await db.health_check()
         logger.info(f"🏥 Health check BD: {'OK' if healthy else 'FAIL'}")
-
     except Exception as e:
         logger.error(f"❌ Error en startup: {e}", exc_info=True)
         # No fallar startup para permitir debug via /health
 
     yield
 
-    # --- SHUTDOWN ---
     logger.info("🛑 Apagando Nexcell AI Agent...")
-    if _db_manager:
-        await _db_manager.disconnect()
+    if db:
+        await db.disconnect()
         logger.info("✅ Pool de BD cerrado")
 
 
@@ -99,8 +86,3 @@ async def root():
         "health": "/api/v1/health",
         "chat": "POST /api/v1/chat",
     }
-
-
-# Para compatibilidad: exponer get_db_manager
-async def get_db() -> DatabaseManager:
-    return await get_db_manager()

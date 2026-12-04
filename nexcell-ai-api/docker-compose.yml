@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   db:
     image: mysql:8.0
@@ -16,12 +14,37 @@ services:
       - nexcell_db_data:/var/lib/mysql
       - ./backup.sql:/docker-entrypoint-initdb.d/backup.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$DB_PASS"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p${DB_PASS}"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
     command: --default-authentication-plugin=mysql_native_password
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: nexcell-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD}
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=America/Argentina/Buenos_Aires
+      - N8N_TELEMETRY_DISABLED=true
+    volumes:
+      - n8n_data:/home/node/.n8n
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
 
   api:
     build:
@@ -43,11 +66,15 @@ services:
       - DB_MAX_OVERFLOW=10
       - ENVIRONMENT=production
       - LOG_LEVEL=INFO
+      # n8n webhook (usa service name 'n8n' en red Docker)
+      - N8N_WEBHOOK_URL=http://n8n:5678/webhook/${N8N_WEBHOOK_ID}
     depends_on:
       db:
         condition: service_healthy
+      n8n:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/healthz"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -55,3 +82,4 @@ services:
 
 volumes:
   nexcell_db_data:
+  n8n_data:

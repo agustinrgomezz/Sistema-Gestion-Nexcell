@@ -9,10 +9,11 @@ from typing import Any, Dict, List, Optional
 
 from openai import AsyncOpenAI
 
-from nexcell_ai.database import get_db_manager
 from nexcell_ai.tools import TODAS_LAS_TOOLS, TOOL_FUNCTIONS, TOOL_NAMES
 
 logger = logging.getLogger(__name__)
+
+MAX_RONDAS_TOOLS = 5
 
 
 class AgenteNexcell:
@@ -68,36 +69,50 @@ class AgenteNexcell:
             ]
         return self._conversations[conversation_id]
 
-    def _clean_message(self, message: Dict[str, Any]) -> Dict[str, Any]:
-        """Limpia campos no soportados por Groq (audio, annotations, etc.)."""
-        # Solo mantener campos estándar de OpenAI chat completion
-        allowed_keys = {"role", "content", "tool_calls", "tool_call_id", "name"}
-        cleaned = {k: v for k, v in message.items() if k in allowed_keys}
-
-        # Si tiene tool_calls, limpiar cada uno
-        if "tool_calls" in cleaned and cleaned["tool_calls"]:
-            for tc in cleaned["tool_calls"]:
-                if isinstance(tc, dict):
-                    # tool_call solo permite: id, type, function
-                    tc_allowed = {"id", "type", "function"}
-                    tc_cleaned = {k: v for k, v in tc.items() if k in tc_allowed}
-                    if "function" in tc_cleaned and isinstance(tc_cleaned["function"], dict):
-                        # function solo permite: name, arguments
-                        func_allowed = {"name", "arguments"}
-                        tc_cleaned["function"] = {k: v for k, v in tc_cleaned["function"].items() if k in func_allowed}
-                    # Reemplazar en la lista
-                    idx = cleaned["tool_calls"].index(tc)
-                    cleaned["tool_calls"][idx] = tc_cleaned
+    def _clean_message(self, message: Any) -> Dict[str, Any]:
+        """Convierte la respuesta del LLM a un mensaje con solo los campos que acepta Groq."""
+        cleaned: Dict[str, Any] = {"role": "assistant", "content": message.content or ""}
+        if message.tool_calls:
+            cleaned["tool_calls"] = [
+                {
+                    "id": tc.id,
+                    "type": "function",
+                    "function": {"name": tc.function.name, "arguments": tc.function.arguments},
+                }
+                for tc in message.tool_calls
+            ]
         return cleaned
 
     def _trim_history(self, history: List[Dict[str, Any]], max_messages: int = 20) -> List[Dict[str, Any]]:
-        """Mantiene system prompt + últimos N mensajes (pares user/assistant)."""
+        """
+        Mantiene el system prompt y los turnos más recientes.
+        Siempre corta en un mensaje 'user', para no separar una tool de su llamada.
+        """
         if len(history) <= max_messages + 1:  # +1 por system
             return history
 
-        system_msg = history[0]
-        recent = history[-(max_messages):]
-        return [system_msg] + recent
+        usuarios = [i for i, m in enumerate(history) if m["role"] == "user"]
+        if not usuarios:
+            return history[:1]
+        limite = len(history) - max_messages
+        inicio = next((i for i in usuarios if i >= limite), usuarios[-1])
+        return [history[0]] + history[inicio:]
+
+    async def _ejecutar_tool(self, nombre: str, argumentos: str) -> str:
+        """Ejecuta una tool y siempre devuelve un texto como resultado."""
+        if nombre not in TOOL_NAMES:
+            logger.warning(f"Tool desconocida: {nombre}")
+            return f"Error: la herramienta '{nombre}' no existe."
+        try:
+            args = json.loads(argumentos or "{}")
+            logger.info(f"🔧 Ejecutando tool: {nombre}")
+            return await TOOL_FUNCTIONS[nombre](**args)
+        except (json.JSONDecodeError, TypeError) as e:
+            logger.error(f"Argumentos inválidos para {nombre}: {e}")
+            return "Error: argumentos inválidos."
+        except Exception:
+            logger.exception(f"Error ejecutando {nombre}")
+            return "Error interno ejecutando la herramienta."
 
     async def procesar_mensaje(
         self,
@@ -105,100 +120,56 @@ class AgenteNexcell:
         conversation_id: str = "default"
     ) -> str:
         """
-        Procesa un mensaje del usuario y retorna la respuesta del agente.
-        Maneja function calling automáticamente.
+        Procesa un mensaje y retorna la respuesta del agente.
+        Permite varias rondas de function calling (ej: buscar cliente y luego vender).
+        Si el LLM falla antes de ejecutar tools, la excepción se propaga.
         """
-        history = self._get_history(conversation_id)
+        # Se trabaja sobre una copia: si algo falla, el historial no queda a medias
+        history = list(self._get_history(conversation_id))
         history.append({"role": "user", "content": mensaje})
         history = self._trim_history(history)
-        self._conversations[conversation_id] = history
+        ejecuto_tools = False
 
         try:
-            # Primera llamada al LLM con tools
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=history,
-                tools=TODAS_LAS_TOOLS,
-                tool_choice="auto",
-                temperature=0.6,
-                max_tokens=800
-            )
-
-            message = response.choices[0].message
-            # Limpiar mensaje antes de guardar en historial
-            cleaned_message = self._clean_message(message.model_dump())
-            history.append(cleaned_message)
-            self._conversations[conversation_id] = history
-
-            # Si hay tool calls, ejecutarlos
-            if message.tool_calls:
-                for tool_call in message.tool_calls:
-                    tool_name = tool_call.function.name
-                    if tool_name not in TOOL_NAMES:
-                        logger.warning(f"Tool desconocida: {tool_name}")
-                        continue
-
-                    try:
-                        args = json.loads(tool_call.function.arguments)
-                        logger.info(f"🔧 Ejecutando tool: {tool_name}({args})")
-
-                        # Ejecutar función async
-                        func = TOOL_FUNCTIONS[tool_name]
-                        result = await func(**args)
-
-                        logger.info(f"✅ Tool {tool_name} completada")
-
-                        history.append({
-                            "role": "tool",
-                            "tool_call_id": tool_call.id,
-                            "name": tool_name,
-                            "content": result
-                        })
-
-                    except json.JSONDecodeError as e:
-                        logger.error(f"Error parseando args de {tool_name}: {e}")
-                        history.append({
-                            "role": "tool",
-                            "tool_call_id": tool_call.id,
-                            "name": tool_name,
-                            "content": f"Error: argumentos inválidos - {e}"
-                        })
-                    except Exception as e:
-                        logger.error(f"Error ejecutando {tool_name}: {e}")
-                        history.append({
-                            "role": "tool",
-                            "tool_call_id": tool_call.id,
-                            "name": tool_name,
-                            "content": f"Error ejecutando tool: {e}"
-                        })
-
-                # Segunda llamada para respuesta final con resultados de tools
-                self._conversations[conversation_id] = self._trim_history(history)
-
-                final_response = await self.client.chat.completions.create(
+            for ronda in range(MAX_RONDAS_TOOLS + 1):
+                response = await self.client.chat.completions.create(
                     model=self.model,
                     messages=history,
+                    tools=TODAS_LAS_TOOLS,
+                    # En la última vuelta se obliga a responder con texto
+                    tool_choice="auto" if ronda < MAX_RONDAS_TOOLS else "none",
                     temperature=0.6,
                     max_tokens=800
                 )
+                message = response.choices[0].message
+                history.append(self._clean_message(message))
 
-                final_message = final_response.choices[0].message.content or ""
-                # Limpiar respuesta final
-                history.append(self._clean_message({"role": "assistant", "content": final_message}))
-                self._conversations[conversation_id] = self._trim_history(history)
+                if not message.tool_calls or ronda == MAX_RONDAS_TOOLS:
+                    history[-1].pop("tool_calls", None)
+                    break
 
-                return final_message
+                for tool_call in message.tool_calls:
+                    ejecuto_tools = True
+                    resultado = await self._ejecutar_tool(
+                        tool_call.function.name, tool_call.function.arguments
+                    )
+                    history.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "name": tool_call.function.name,
+                        "content": resultado
+                    })
+        except Exception:
+            if not ejecuto_tools:
+                raise
+            # Ya hubo operaciones: se conservan en el historial para no repetirlas
+            logger.exception("Fallo del LLM después de ejecutar tools")
+            aviso = ("⚠️ Se ejecutaron operaciones pero no pude generar la respuesta. "
+                     "Verificá el resultado antes de repetir el pedido.")
+            history.append({"role": "assistant", "content": aviso})
 
-            else:
-                # Respuesta directa sin tools
-                content = message.content or ""
-                history[-1] = self._clean_message({"role": "assistant", "content": content})
-                self._conversations[conversation_id] = self._trim_history(history)
-                return content
-
-        except Exception as e:
-            logger.error(f"Error en agente: {e}", exc_info=True)
-            return f"❌ Error procesando tu mensaje: {str(e)}"
+        self._conversations[conversation_id] = self._trim_history(history)
+        return history[-1]["content"]
 
     def limpiar_historial(self, conversation_id: str) -> bool:
         """Limpia el historial de una conversación específica."""
@@ -212,32 +183,18 @@ class AgenteNexcell:
         history = self._conversations.get(conversation_id, [])
         return history[1:] if history else []  # Excluir system prompt
 
-    async def health_check(self) -> Dict[str, Any]:
-        """Verifica salud de BD y LLM."""
-        results = {"database": False, "llm": False, "model": self.model}
-
-        # Check BD
-        try:
-            db = await get_db_manager()
-            results["database"] = await db.health_check()
-        except Exception as e:
-            logger.error(f"Health check DB falló: {e}")
-            results["database_error"] = str(e)
-
-        # Check LLM (simple request)
+    async def health_check_llm(self) -> bool:
+        """Verifica el LLM. Consume tokens: no usar en healthchecks periódicos."""
         try:
             await self.client.chat.completions.create(
                 model=self.model,
                 messages=[{"role": "user", "content": "ping"}],
                 max_tokens=5
             )
-            results["llm"] = True
-        except Exception as e:
-            logger.error(f"Health check LLM falló: {e}")
-            results["llm_error"] = str(e)
-
-        results["healthy"] = results["database"] and results["llm"]
-        return results
+            return True
+        except Exception:
+            logger.exception("Health check LLM falló")
+            return False
 
 
 # Instancia global para compatibilidad (se usa en routes.py)

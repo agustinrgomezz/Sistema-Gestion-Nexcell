@@ -165,7 +165,7 @@ class DatabaseManager:
             async with self.session() as session:
                 await session.execute(text("SELECT 1"))
             return True
-        except SQLAlchemyError:
+        except (SQLAlchemyError, OSError):
             return False
 
     async def get_table_info(self, table_name: str) -> list[dict[str, Any]]:
