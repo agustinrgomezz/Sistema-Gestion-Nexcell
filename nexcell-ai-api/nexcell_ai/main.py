@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from nexcell_ai.api.routes import router as api_router
 from nexcell_ai.database import get_db_manager
+from nexcell_ai.webhooks import configure_n8n_from_env
 
 # Configurar logging estructurado
 logging.basicConfig(
@@ -25,6 +26,11 @@ async def lifespan(app: FastAPI):
     """Gestión de ciclo de vida: startup y shutdown."""
     logger.info("🚀 Iniciando Nexcell AI Agent v2...")
     db = None
+
+    try:
+        configure_n8n_from_env()
+    except ValueError:
+        logger.error("Configuración de n8n inválida", exc_info=True)
 
     try:
         # Mismo manager que usan las tools: un solo pool de conexiones

@@ -7,6 +7,8 @@ import json
 import hmac
 import hashlib
 import logging
+import os
+import time
 from typing import Optional
 from dataclasses import dataclass
 
@@ -28,12 +30,31 @@ class N8NConfig:
 # Config global simple (en Iteración 2 vendrá de tenants.yaml)
 _n8n_config: Optional[N8NConfig] = None
 
+# Referencias a las tareas en curso, para que no se descarten antes de terminar
+_tareas: set = set()
+
+
+def configure_n8n_from_env() -> None:
+    """Configura n8n desde el entorno. Sin una URL completa, queda desactivado."""
+    global _n8n_config
+    url = os.getenv("N8N_WEBHOOK_URL", "").strip()
+    if not url or url.endswith("/webhook/"):
+        _n8n_config = None
+        logger.info("n8n no configurado")
+        return
+    configure_n8n(N8NConfig(
+        webhook_url=url,
+        secret=os.getenv("N8N_WEBHOOK_SECRET") or None,
+        timeout_seconds=float(os.getenv("N8N_TIMEOUT", "10")),
+        retry_attempts=int(os.getenv("N8N_RETRY_ATTEMPTS", "3")),
+    ))
+
 
 def configure_n8n(config: N8NConfig) -> None:
     """Configura el webhook n8n globalmente (llamado al startup)."""
     global _n8n_config
     _n8n_config = config
-    logger.info(f"🔗 n8n webhook configurado: {config.webhook_url}")
+    logger.info("🔗 n8n webhook configurado")
 
 
 def _build_signature(payload: bytes, secret: str) -> str:
@@ -43,7 +64,7 @@ def _build_signature(payload: bytes, secret: str) -> str:
 
 async def _post_with_retry(
     url: str,
-    payload: dict,
+    body: bytes,
     headers: dict,
     timeout: float,
     max_attempts: int,
@@ -53,7 +74,7 @@ async def _post_with_retry(
     async with httpx.AsyncClient(timeout=timeout) as client:
         for attempt in range(1, max_attempts + 1):
             try:
-                response = await client.post(url, json=payload, headers=headers)
+                response = await client.post(url, content=body, headers=headers)
                 if response.status_code < 400:
                     logger.info(f"✅ n8n webhook OK (intento {attempt}): {response.status_code}")
                     return
@@ -69,7 +90,7 @@ async def _post_with_retry(
                 logger.info(f"⏳ Reintentando en {wait}s...")
                 await asyncio.sleep(wait)
 
-        logger.error(f"❌ n8n webhook falló tras {max_attempts} intentos: {url}")
+        logger.error(f"❌ n8n webhook falló tras {max_attempts} intentos")
 
 
 async def notify_n8n_venta_creada(venta_data: dict) -> None:
@@ -88,7 +109,7 @@ async def notify_n8n_venta_creada(venta_data: dict) -> None:
     # + campos extra para que n8n tenga todo el contexto
     payload = {
         "evento": "venta.creada",
-        "timestamp": asyncio.get_event_loop().time(),  # epoch seconds
+        "timestamp": time.time(),  # epoch seconds
         "cliente": venta_data.get("cliente_nombre"),
         "dni": venta_data.get("cliente_dni"),
         "total": venta_data.get("total"),
@@ -108,14 +129,16 @@ async def notify_n8n_venta_creada(venta_data: dict) -> None:
         headers["X-Tenant-ID"] = str(venta_data.get("tenant_id", ""))
 
     # Disparar en background (no await)
-    asyncio.create_task(
+    tarea = asyncio.create_task(
         _post_with_retry(
             url=_n8n_config.webhook_url,
-            payload=payload,
+            body=body_bytes,
             headers=headers,
             timeout=_n8n_config.timeout_seconds,
             max_attempts=_n8n_config.retry_attempts,
             backoff_base=_n8n_config.retry_backoff_base,
         )
     )
+    _tareas.add(tarea)
+    tarea.add_done_callback(_tareas.discard)
     logger.info(f"🔗 n8n webhook disparado para venta #{venta_data.get('venta_id')}")
