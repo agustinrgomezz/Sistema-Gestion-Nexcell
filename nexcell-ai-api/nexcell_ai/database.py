@@ -2,6 +2,7 @@
 Gestor de base de datos asíncrono con SQLAlchemy 2.0 + asyncmy.
 Compatible con MySQL, PostgreSQL y SQLite.
 """
+import logging
 import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -17,6 +18,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.pool import AsyncAdaptedQueuePool
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -165,7 +168,8 @@ class DatabaseManager:
             async with self.session() as session:
                 await session.execute(text("SELECT 1"))
             return True
-        except (SQLAlchemyError, OSError):
+        except (SQLAlchemyError, OSError) as e:
+            logger.error("Health check BD falló: %s: %s", type(e).__name__, str(e)[:300])
             return False
 
     async def get_table_info(self, table_name: str) -> list[dict[str, Any]]:
