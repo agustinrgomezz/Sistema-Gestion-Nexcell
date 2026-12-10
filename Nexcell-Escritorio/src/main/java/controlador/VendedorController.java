@@ -469,7 +469,12 @@ public class VendedorController {
     }
 
     private void notificarVentaN8n(modelo.Cliente cliente, double totalVenta) {
-        if (N8N_WEBHOOK_URL == null || N8N_WEBHOOK_URL.isBlank()) return;
+        if (N8N_WEBHOOK_URL == null || N8N_WEBHOOK_URL.isBlank()) {
+            System.err.println("n8n: falta la variable de entorno NEXCELL_N8N_WEBHOOK_URL; no se notifica la venta.");
+            utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "N8N",
+                "Falta la variable NEXCELL_N8N_WEBHOOK_URL: la venta no se notificó a n8n.");
+            return;
+        }
 
         new Thread(() -> {
             try {
@@ -480,6 +485,7 @@ public class VendedorController {
                     totalVenta
                 );
 
+                System.out.println("n8n -> Enviando venta a n8n (DNI " + cliente.getDni() + ")");
                 System.out.println("n8n -> Payload: " + jsonPayload);
 
                 HttpClient client = HttpClient.newBuilder()
