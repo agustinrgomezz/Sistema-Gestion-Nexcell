@@ -5,22 +5,29 @@ Combina lo mejor de agente.py (contexto) + agente_llm.py (tools).
 import json
 import logging
 import os
-from typing import Any, Dict, List, Optional
+from collections import OrderedDict
+from typing import Any, Dict, List, Optional, Tuple
 
 from openai import AsyncOpenAI
 
+from nexcell_ai.tenants import Tenant
 from nexcell_ai.tools import TODAS_LAS_TOOLS, TOOL_FUNCTIONS, TOOL_NAMES
 
 logger = logging.getLogger(__name__)
 
 MAX_RONDAS_TOOLS = 5
+AVISO_SIN_TOOLS = (
+    "Ya no podés usar herramientas. Respondé ahora con la información que ya tenés; "
+    "si no alcanza, decile al usuario qué te faltó."
+)
+MAX_CONVERSACIONES = 1000  # tope en memoria; al superarlo se descarta la menos usada
 
 
 class AgenteNexcell:
     """
     Agente de ventas con Function Calling para Nexcell.
     - Async nativo compatible con FastAPI
-    - Historial por conversation_id (header X-Conversation-ID)
+    - Historial por (tenant, conversation_id): un tenant nunca ve el de otro
     - Limpieza automatica de historial (max 20 mensajes)
     - Health check de BD y LLM
     """
@@ -41,8 +48,8 @@ class AgenteNexcell:
 
         self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
 
-        # Historiales por conversation_id (en memoria, para Iteración 3 pasar a BD/Redis)
-        self._conversations: Dict[str, List[Dict[str, Any]]] = {}
+        # Historiales por (tenant_id, conversation_id), en memoria (Iteración 4: persistirlos)
+        self._conversations: "OrderedDict[Tuple[str, str], List[Dict[str, Any]]]" = OrderedDict()
 
         # Prompt sistema por defecto
         self.default_system_prompt = system_prompt or (
@@ -61,13 +68,24 @@ class AgenteNexcell:
             "8. Si no sabes algo, di que no lo sabes y usa la tool apropiada."
         )
 
-    def _get_history(self, conversation_id: str) -> List[Dict[str, Any]]:
-        """Obtiene o crea historial para conversation_id."""
-        if conversation_id not in self._conversations:
-            self._conversations[conversation_id] = [
-                {"role": "system", "content": self.default_system_prompt}
-            ]
-        return self._conversations[conversation_id]
+    def _get_history(self, tenant: Tenant, conversation_id: str) -> List[Dict[str, Any]]:
+        """Obtiene el historial de (tenant, conversation_id), o arma uno nuevo (sin guardarlo)."""
+        clave = (tenant.id, conversation_id)
+        if clave in self._conversations:
+            self._conversations.move_to_end(clave)
+            return self._conversations[clave]
+        return [{"role": "system", "content": tenant.system_prompt or self.default_system_prompt}]
+
+    def _guardar(self, tenant: Tenant, conversation_id: str, history: List[Dict[str, Any]]) -> None:
+        clave = (tenant.id, conversation_id)
+        self._conversations[clave] = history
+        self._conversations.move_to_end(clave)
+        while len(self._conversations) > MAX_CONVERSACIONES:
+            self._conversations.popitem(last=False)
+
+    @staticmethod
+    def _tools_del_tenant(tenant: Tenant) -> List[Dict[str, Any]]:
+        return [t for t in TODAS_LAS_TOOLS if t["function"]["name"] in tenant.tools]
 
     def _clean_message(self, message: Any) -> Dict[str, Any]:
         """Convierte la respuesta del LLM a un mensaje con solo los campos que acepta Groq."""
@@ -98,11 +116,14 @@ class AgenteNexcell:
         inicio = next((i for i in usuarios if i >= limite), usuarios[-1])
         return [history[0]] + history[inicio:]
 
-    async def _ejecutar_tool(self, nombre: str, argumentos: str) -> str:
+    async def _ejecutar_tool(self, nombre: str, argumentos: str, tenant: Tenant) -> str:
         """Ejecuta una tool y siempre devuelve un texto como resultado."""
         if nombre not in TOOL_NAMES:
             logger.warning(f"Tool desconocida: {nombre}")
             return f"Error: la herramienta '{nombre}' no existe."
+        if nombre not in tenant.tools:
+            logger.warning(f"Tool no permitida para el tenant {tenant.id}: {nombre}")
+            return f"Error: la herramienta '{nombre}' no está disponible."
         try:
             args = json.loads(argumentos or "{}")
             logger.info(f"🔧 Ejecutando tool: {nombre}")
@@ -117,7 +138,8 @@ class AgenteNexcell:
     async def procesar_mensaje(
         self,
         mensaje: str,
-        conversation_id: str = "default"
+        tenant: Tenant,
+        conversation_id: str,
     ) -> str:
         """
         Procesa un mensaje y retorna la respuesta del agente.
@@ -125,33 +147,41 @@ class AgenteNexcell:
         Si el LLM falla antes de ejecutar tools, la excepción se propaga.
         """
         # Se trabaja sobre una copia: si algo falla, el historial no queda a medias
-        history = list(self._get_history(conversation_id))
+        history = list(self._get_history(tenant, conversation_id))
         history.append({"role": "user", "content": mensaje})
         history = self._trim_history(history)
         ejecuto_tools = False
+        tools = self._tools_del_tenant(tenant)
 
         try:
             for ronda in range(MAX_RONDAS_TOOLS + 1):
+                opciones: Dict[str, Any] = {}
+                mensajes = history
+                if tools and ronda < MAX_RONDAS_TOOLS:
+                    opciones["tools"] = tools
+                    opciones["tool_choice"] = "auto"
+                elif tools:
+                    # Última vuelta: no se ofrecen tools (con tool_choice="none" el modelo a veces
+                    # igual intenta usar una y Groq rechaza el pedido) y se le pide que responda.
+                    mensajes = history + [{"role": "system", "content": AVISO_SIN_TOOLS}]
                 response = await self.client.chat.completions.create(
                     model=self.model,
-                    messages=history,
-                    tools=TODAS_LAS_TOOLS,
-                    # En la última vuelta se obliga a responder con texto
-                    tool_choice="auto" if ronda < MAX_RONDAS_TOOLS else "none",
+                    messages=mensajes,
                     temperature=0.6,
-                    max_tokens=800
+                    max_tokens=800,
+                    **opciones
                 )
                 message = response.choices[0].message
                 history.append(self._clean_message(message))
 
-                if not message.tool_calls or ronda == MAX_RONDAS_TOOLS:
+                if not tools or not message.tool_calls or ronda == MAX_RONDAS_TOOLS:
                     history[-1].pop("tool_calls", None)
                     break
 
                 for tool_call in message.tool_calls:
                     ejecuto_tools = True
                     resultado = await self._ejecutar_tool(
-                        tool_call.function.name, tool_call.function.arguments
+                        tool_call.function.name, tool_call.function.arguments, tenant
                     )
                     history.append({
                         "role": "tool",
@@ -168,19 +198,16 @@ class AgenteNexcell:
                      "Verificá el resultado antes de repetir el pedido.")
             history.append({"role": "assistant", "content": aviso})
 
-        self._conversations[conversation_id] = self._trim_history(history)
+        self._guardar(tenant, conversation_id, self._trim_history(history))
         return history[-1]["content"]
 
-    def limpiar_historial(self, conversation_id: str) -> bool:
-        """Limpia el historial de una conversación específica."""
-        if conversation_id in self._conversations:
-            del self._conversations[conversation_id]
-            return True
-        return False
+    def limpiar_historial(self, tenant: Tenant, conversation_id: str) -> bool:
+        """Limpia el historial de una conversación del tenant."""
+        return self._conversations.pop((tenant.id, conversation_id), None) is not None
 
-    def obtener_historial(self, conversation_id: str) -> List[Dict[str, Any]]:
-        """Retorna el historial actual (sin el system prompt)."""
-        history = self._conversations.get(conversation_id, [])
+    def obtener_historial(self, tenant: Tenant, conversation_id: str) -> List[Dict[str, Any]]:
+        """Retorna el historial actual del tenant (sin el system prompt)."""
+        history = self._conversations.get((tenant.id, conversation_id), [])
         return history[1:] if history else []  # Excluir system prompt
 
     async def health_check_llm(self) -> bool:

@@ -18,6 +18,7 @@ groq>=0.11.0            # Cliente oficial Groq (opcional, openai funciona)
 python-dotenv>=1.0.1
 pydantic>=2.7.0
 pydantic-settings>=2.3.0
+pyyaml>=6.0.1           # Configuración de tenants (config/tenants/*.yaml)
 
 # Utilities
 structlog>=24.1.0       # Logging estructurado (para Iteración 4)

@@ -1,0 +1,24 @@
+# Tenant "nexcell". Este archivo NO lleva secretos: solo nombres de variables de entorno.
+id: nexcell
+nombre: Nexcell
+
+# Variable de entorno con el hash SHA-256 de la API key (ver: py -m nexcell_ai.keygen)
+api_key_hash_env: NEXCELL_API_KEY_HASH
+
+# Máximo de pedidos por ventana de tiempo (por tenant)
+rate_limit:
+  requests: 60
+  window_seconds: 60
+
+# Herramientas que el modelo puede usar para este tenant
+tools:
+  - consultar_stock
+  - buscar_productos
+  - obtener_categorias
+  - buscar_cliente
+  - crear_cliente
+  - crear_venta
+  - consultar_historial_cliente
+  - obtener_estadisticas_ventas
+
+# system_prompt: "..."   # Opcional: si no se define, se usa el prompt por defecto

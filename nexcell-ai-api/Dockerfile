@@ -35,6 +35,7 @@ COPY --from=builder /install /usr/local
 
 # Copiar código de la aplicación
 COPY --chown=app:app nexcell_ai/ ./nexcell_ai/
+COPY --chown=app:app config/ ./config/
 
 # Cambiar a usuario no-root
 USER app

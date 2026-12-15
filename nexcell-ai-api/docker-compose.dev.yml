@@ -37,12 +37,14 @@ services:
     environment:
       - ENVIRONMENT=development
       - LOG_LEVEL=DEBUG
+      - NEXCELL_API_KEY_HASH=${NEXCELL_API_KEY_HASH}
       - DB_HOST=host.docker.internal
       - DB_PORT=3307
       # n8n webhook en dev usa host.docker.internal:5679 (puerto host mapeado)
       - N8N_WEBHOOK_URL=http://host.docker.internal:5679/webhook/${N8N_WEBHOOK_ID}
     volumes:
       - ./nexcell_ai:/app/nexcell_ai:ro  # Código read-only para hot-reload
+      - ./config:/app/config:ro          # Configuración de tenants (sin secretos)
     command: ["uvicorn", "nexcell_ai.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     develop:
       watch:

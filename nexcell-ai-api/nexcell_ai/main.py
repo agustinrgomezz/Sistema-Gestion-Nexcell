@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from nexcell_ai.api.routes import router as api_router
 from nexcell_ai.database import get_db_manager
+from nexcell_ai.tenants import get_registro
 from nexcell_ai.webhooks import configure_n8n_from_env
 
 # Configurar logging estructurado
@@ -26,6 +27,14 @@ async def lifespan(app: FastAPI):
     """Gestión de ciclo de vida: startup y shutdown."""
     logger.info("🚀 Iniciando Nexcell AI Agent v2...")
     db = None
+
+    # Sin tenants válidos no se puede autenticar a nadie: se corta el arranque.
+    try:
+        registro = get_registro()
+        logger.info(f"🏢 Tenants cargados: {len(registro)}")
+    except ValueError as e:
+        logger.error(f"❌ Configuración de tenants inválida: {e}")
+        raise
 
     try:
         configure_n8n_from_env()
