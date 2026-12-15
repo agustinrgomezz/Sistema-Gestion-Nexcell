@@ -19,7 +19,7 @@ async def consultar_stock(nombre_producto: str) -> str:
     query = """
         SELECT id, marca, nombre, precio, stock, categoria, descripcion
         FROM productos
-        WHERE nombre LIKE :nombre AND estado = 1 AND stock > 0
+        WHERE nombre LIKE :nombre AND estado = 1
         ORDER BY
             CASE WHEN LOWER(nombre) = LOWER(:nombre_exacto) THEN 0 ELSE 1 END,
             nombre
@@ -32,14 +32,14 @@ async def consultar_stock(nombre_producto: str) -> str:
     })
 
     if not resultados:
-        return f"❌ No hay stock disponible para: '{nombre_producto}'."
+        return f"❌ No existe ningún producto que coincida con: '{nombre_producto}'."
 
     if len(resultados) == 1:
         p = resultados[0]
         return (
-            f"✅ **{p['marca']} {p['nombre']}**\n"
+            f"{'✅' if p['stock'] > 0 else '❌'} **{p['marca']} {p['nombre']}** (ID: {p['id']})\n"
             f"   💰 Precio: ${p['precio']:,.0f}\n"
-            f"   📦 Stock: {p['stock']} unidades\n"
+            f"   📦 Stock: {p['stock']} unidades" + ("" if p['stock'] > 0 else " (SIN STOCK)") + "\n"
             f"   🏷️ Categoría: {p['categoria'] or 'N/A'}\n"
             f"   📝 {p['descripcion'] or 'Sin descripción'}"
         )
@@ -48,7 +48,7 @@ async def consultar_stock(nombre_producto: str) -> str:
     lineas = [f"🔍 Encontré {len(resultados)} productos para '{nombre_producto}':\n"]
     for p in resultados:
         lineas.append(
-            f"  • **{p['marca']} {p['nombre']}** - ${p['precio']:,.0f} (Stock: {p['stock']})"
+            f"  • **{p['marca']} {p['nombre']}** (ID: {p['id']}) - ${p['precio']:,.0f} (Stock: {p['stock']})"
         )
     return "\n".join(lineas)
 
@@ -123,7 +123,7 @@ async def buscar_productos(
     for p in resultados:
         stock_icon = "✅" if p['stock'] > 0 else "❌"
         lineas.append(
-            f"  {stock_icon} **{p['marca']} {p['nombre']}**\n"
+            f"  {stock_icon} **{p['marca']} {p['nombre']}** (ID: {p['id']})\n"
             f"      💰 ${p['precio']:,.0f} | 📦 Stock: {p['stock']} | 🏷️ {p['categoria'] or 'N/A'}"
         )
 

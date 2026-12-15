@@ -20,6 +20,7 @@ AVISO_SIN_TOOLS = (
     "Ya no podés usar herramientas. Respondé ahora con la información que ya tenés; "
     "si no alcanza, decile al usuario qué te faltó."
 )
+MENSAJE_RESPUESTA_VACIA = "No pude armar una respuesta. ¿Podés reformular la pregunta?"
 MAX_CONVERSACIONES = 1000  # tope en memoria; al superarlo se descarta la menos usada
 
 
@@ -65,7 +66,10 @@ class AgenteNexcell:
             "5. Para stock exacto de un modelo usa 'consultar_stock'.\n"
             "6. Para reportes usa 'obtener_estadisticas_ventas' o 'consultar_historial_cliente'.\n"
             "7. Sé conciso, profesional y útil. Usa formato claro con emojis.\n"
-            "8. Si no sabes algo, di que no lo sabes y usa la tool apropiada."
+            "8. Si no sabes algo, di que no lo sabes y usa la tool apropiada.\n"
+            "9. Para 'crear_venta' usa el ID numérico (campo 'ID') que figura en los resultados de "
+            "'consultar_stock' o 'buscar_productos'. NUNCA inventes un ID: si no lo tienes, búscalo primero.\n"
+            "10. Si faltan datos para una venta (cliente, producto o cantidad), pídelos antes de usar 'crear_venta'."
         )
 
     def _get_history(self, tenant: Tenant, conversation_id: str) -> List[Dict[str, Any]]:
@@ -126,6 +130,8 @@ class AgenteNexcell:
             return f"Error: la herramienta '{nombre}' no está disponible."
         try:
             args = json.loads(argumentos or "{}")
+            # Los modelos mandan null en los opcionales que no usan: se descartan
+            args = {k: v for k, v in args.items() if v is not None}
             logger.info(f"🔧 Ejecutando tool: {nombre}")
             return await TOOL_FUNCTIONS[nombre](**args)
         except (json.JSONDecodeError, TypeError) as e:
@@ -189,6 +195,18 @@ class AgenteNexcell:
                         "name": tool_call.function.name,
                         "content": resultado
                     })
+
+            if not (history[-1].get("content") or "").strip():
+                # A veces el modelo termina con texto vacío: se le pide una vez más sin tools
+                logger.warning("El modelo devolvió una respuesta vacía; se reintenta una vez")
+                response = await self.client.chat.completions.create(
+                    model=self.model,
+                    messages=history[:-1] + [{"role": "system", "content": AVISO_SIN_TOOLS}],
+                    temperature=0.6,
+                    max_tokens=800,
+                )
+                texto = (response.choices[0].message.content or "").strip()
+                history[-1] = {"role": "assistant", "content": texto or MENSAJE_RESPUESTA_VACIA}
         except Exception:
             if not ejecuto_tools:
                 raise

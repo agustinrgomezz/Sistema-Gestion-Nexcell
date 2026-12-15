@@ -172,6 +172,21 @@ TODAS_LAS_TOOLS = [
 ]
 
 # Mapa nombre -> función async para despacho dinámico
+def _permitir_null_en_opcionales(tools):
+    """
+    Los modelos suelen mandar null en los parámetros opcionales que no usan, y Groq rechaza
+    el pedido completo (error 400) si el esquema dice solo 'string'. Se declara que aceptan null.
+    """
+    for tool in tools:
+        params = tool["function"]["parameters"]
+        obligatorios = set(params.get("required", []))
+        for nombre, spec in params.get("properties", {}).items():
+            if nombre not in obligatorios and isinstance(spec.get("type"), str):
+                spec["type"] = [spec["type"], "null"]
+
+
+_permitir_null_en_opcionales(TODAS_LAS_TOOLS)
+
 TOOL_FUNCTIONS = {
     "consultar_stock": consultar_stock,
     "buscar_productos": buscar_productos,

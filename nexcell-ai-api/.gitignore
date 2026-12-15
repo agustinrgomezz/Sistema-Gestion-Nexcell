@@ -2,3 +2,5 @@
 venv/
 __pycache__/
 sistema.log
+# Resultados de las evaluaciones
+evals/resultados/
