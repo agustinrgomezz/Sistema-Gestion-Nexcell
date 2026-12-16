@@ -1,172 +1,160 @@
-# Guía de instalación de Nexcell
+# Nexcell - Sistema de Gestión con IA
 
-Esta guía explica, paso a paso, cómo instalar y ejecutar **Nexcell** en tu computadora.
+Sistema integral de escritorio para la gestión de inventario, ventas y administración, potenciado por un agente de Inteligencia Artificial que procesa consultas en lenguaje natural en tiempo real.
 
----
+El ecosistema está dividido en una arquitectura de microservicios, separando la interfaz gráfica y persistencia relacional del procesamiento de lenguaje natural.
 
-## 1. Requisitos previos
+## Tecnologías y Arquitectura
 
-Instalá lo siguiente antes de empezar:
+- **Frontend y Core Backend:** Java (Swing, FlatLaf)
+- **Persistencia y ORM:** JPA / Hibernate
+- **Base de Datos:** MySQL
+- **Microservicio IA:** Python, FastAPI, Uvicorn
+- **Modelo de Inferencia:** Groq API (LLMs, con Function Calling)
 
-| Programa | Versión recomendada | Para qué se usa |
+```
+App de escritorio (Java)  --HTTP + X-API-Key-->  API de IA (FastAPI)  -->  Groq (LLM)
+                                                        |
+                                                        +-->  MySQL (consultas del negocio)
+```
+
+## Estructura del Proyecto
+
+- `/Nexcell-Escritorio`: Cliente nativo desarrollado en Java. Contiene la lógica de negocio, controladores, vistas e integración con la base de datos. El chat con el asistente es `vista/AsistenteUI.java` y se conecta a la API mediante `utilidades/AsistenteClient.java`.
+- `/nexcell-ai-api`: Microservicio RESTful en Python que expone el endpoint HTTP (`POST /api/v1/chat`) para conectar el cliente de escritorio con el modelo de lenguaje de Groq.
+
+## Autenticación: tenants y API keys
+
+La API no tiene usuarios: cada cliente es un **tenant**, definido en `nexcell-ai-api/config/tenants/*.yaml`.
+
+| Tenant | Para qué | Herramientas |
 |---|---|---|
-| JDK (Java Development Kit) | 17 o superior | Compilar y ejecutar el programa |
-| MySQL Server | 8.0 o superior | Base de datos |
-| MySQL Workbench (opcional) | Última | Ejecutar scripts SQL de forma visual |
-| IntelliJ IDEA (o similar) | Community | Abrir y ejecutar el proyecto |
-| Git | Última | Descargar el proyecto |
+| `nexcell` | Uso general / integraciones | Consultas y también crear clientes y ventas |
+| `escritorio` | App de escritorio Java | **Solo consultas** (mínimo privilegio) |
 
-Para verificar que Java quedó instalado, abrí una terminal y ejecutá:
+Cada tenant tiene su propia API key. La key **nunca se guarda en el servidor**: el servidor guarda solo su hash SHA-256 y compara el hash de lo que llega en el header `X-API-Key`.
 
-```bash
-java -version
-```
-
----
-
-## 2. Descargar el proyecto
-
-```bash
-git clone https://github.com/agustinrgomezz/Sistema-Gestion-Nexcell.git
-```
-
-Luego abrí la carpeta `Nexcell-Escritorio` con tu IDE (en IntelliJ: *File > Open* y elegí la carpeta).
-
----
-
-## 3. Dependencias (Maven)
-
-Al abrir el proyecto, esperá unos segundos a que Maven descargue las dependencias definidas en el `pom.xml`:
-
-- MySQL Connector/J 8.3.0
-- Hibernate Core 6.4.4
-- FlatLaf 3.4.1 (aspecto visual)
-- iText 5.5.13.3 (generación de PDF)
-- JFreeChart 1.5.3 (gráficos estadísticos)
-- Apache POI 5.2.3 (exportación a Excel .xlsx)
-
-Si no se descargan solas, hacé clic derecho sobre `pom.xml` > *Maven* > *Reload project*. Se necesita conexión a internet.
-
----
-
-## 4. Crear la base de datos
-
-1. Asegurate de que el servidor MySQL esté en ejecución.
-2. Conectate a MySQL (con Workbench o desde la consola) y creá una base de datos vacía:
-
-```sql
-CREATE DATABASE nexcell_db;
-```
-
-No hace falta crear tablas a mano: Hibernate las genera automáticamente.
-
----
-
-## 5. Instalar los procedimientos almacenados
-
-El sistema usa 9 procedimientos almacenados para registrar ventas y generar reportes. Están en `nexcell-ai-api/procedimientos.sql`.
-
-Desde MySQL Workbench: *File > Open SQL Script*, elegí el archivo, seleccioná `nexcell_db` como base activa y ejecutalo completo.
-
-Desde CMD, en la raíz del repositorio:
-
-```bat
-"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3307 -u root -p nexcell_db -e "source nexcell-ai-api/procedimientos.sql"
-```
-
-Para verificarlo: `SHOW PROCEDURE STATUS WHERE Db = 'nexcell_db';`
-
----
-
-## 6. Configurar la conexión
-
-1. Entrá a la carpeta `src/main/resources/META-INF`.
-2. Copiá el archivo `persistence.example.xml` y renombrá la copia como `persistence.xml`.
-3. Abrí `persistence.xml` y ajustá estas propiedades con tus datos:
-
-```xml
-<property name="jakarta.persistence.jdbc.url"
-          value="jdbc:mysql://localhost:3306/nexcell_db?serverTimezone=UTC"/>
-<property name="jakarta.persistence.jdbc.user" value="TU_USUARIO"/>
-<property name="jakarta.persistence.jdbc.password" value="TU_CONTRASEÑA"/>
-```
-
-**Importante:**
-
-- **Puerto:** MySQL usa por defecto el `3306`. Si tu instalación usa otro (por ejemplo `3307`), modificalo en la URL.
-- **Nombre de la base:** debe coincidir con la que creaste (`nexcell_db`).
-- **Contraseña:** usá tu propia contraseña de MySQL. Nunca subas tu `persistence.xml` con credenciales reales a GitHub.
-
----
-
-## 7. Primera ejecución (carga de datos de prueba)
-
-1. En `persistence.xml`, verificá que `hibernate.hbm2ddl.auto` esté en `update`. No uses `create`: **borra todos los datos** en cada inicio.
-2. Ejecutá la clase `Main`.
-3. Hibernate crea las tablas que falten y, si están vacías, se cargan los datos de prueba.
-
----
-
-## 8. Iniciar sesión
-
-Podés ingresar con las cuentas de prueba (la contraseña de todas es `123`):
-
-| Rol | Usuario | Permisos |
+| Dónde | Variable | Qué va |
 |---|---|---|
-| Vendedor | `pedro` | Solo accede a su propio historial de ventas |
-| Gerente | `ana` | Acceso de gerencia |
-| Administrador | `juan` | Acceso completo |
+| Servidor (`.env`) | `NEXCELL_API_KEY_HASH`, `NEXCELL_ESCRITORIO_API_KEY_HASH` | el **hash** (64 caracteres hexadecimales) |
+| Cliente Java (entorno) | `NEXCELL_AI_API_KEY` | la **key original** (`nxc_...`) |
 
----
+Si falta la variable de algún tenant, la API **no arranca** (y lo dice en el log). Dos tenants no pueden compartir la misma key.
 
-## 9. Configuración de backups
+### Generar una key nueva
 
-El módulo de backup (disponible para el Administrador) genera, programa y restaura copias de la base. Requiere Windows y las herramientas `mysqldump.exe` y `mysql.exe`.
-
-### Variables de entorno
-
-La contraseña no se escribe en el código. Definila en CMD y reiniciá el IDE:
-
-```bat
-setx NEXCELL_DB_PASS "tu_contraseña"
+```
+cd nexcell-ai-api
+python -m nexcell_ai.keygen
 ```
 
-Para avisar las ventas a n8n (opcional):
+Imprime la key (`nxc_...`, se muestra una sola vez: guardala en un gestor de contraseñas) y el hash para el `.env`. Cada tenant necesita su propio par; el nombre de la variable del hash está en el campo `api_key_hash_env` de su `.yaml`.
 
-```bat
-setx NEXCELL_N8N_WEBHOOK_URL "http://127.0.0.1:5678/webhook/TU_ID"
+## Cómo ejecutar el proyecto
+
+### 1. Configurar el `.env`
+
+```
+cd nexcell-ai-api
+copy .env.example .env
 ```
 
-Si tu MySQL no usa el puerto `3307`, o está instalado en otra carpeta, ajustá el puerto y las rutas en `BackupController.java`.
+Completá como mínimo:
 
-### Cómo se usa
+```
+GROQ_API_KEY=gsk_...
+DB_PASS=tu_password
+NEXCELL_API_KEY_HASH=<hash del tenant nexcell>
+NEXCELL_ESCRITORIO_API_KEY_HASH=<hash del tenant escritorio>
+```
 
-| Acción | Cómo funciona |
+Reglas del `.env`: los comentarios van con `#` (no `//`), sin espacios alrededor del `=`, sin comillas, y el hash debe ser solo el hash (no la key `nxc_...`). **Nunca lo subas a git.**
+
+### 2. Base de datos
+
+Con Docker, solo MySQL (publicado en el puerto **3308** del host):
+
+```
+docker compose -f docker-compose.simple.yml up -d db
+```
+
+Esperá a que `docker ps` muestre `nexcell-mysql` como `healthy` (la primera vez carga `backup.sql` y `procedimientos.sql`). Si el puerto 3308 está ocupado, cambialo en `docker-compose.simple.yml` y en `start-api-local.ps1`.
+
+### 3. Levantar la API de IA
+
+**Local (desarrollo)**, con el venv activado:
+
+```
+cd nexcell-ai-api
+pip install -r requirements.txt
+.\start-api-local.ps1
+```
+
+El script carga el `.env`, apunta la base a `localhost:3308` y arranca uvicorn con recarga automática. Si PowerShell bloquea el script: `powershell -ExecutionPolicy Bypass -File .\start-api-local.ps1`.
+
+**Todo en Docker** (MySQL + n8n + API, MySQL en el puerto 3306):
+
+```
+cd nexcell-ai-api
+docker compose up --build
+```
+
+Al arrancar bien, el log muestra `Tenants cargados: 2` y `Health check BD: OK`.
+
+### 4. Probar la API sin la app
+
+```
+curl.exe http://127.0.0.1:8000/api/v1/health
+
+$k = "nxc_TU_KEY"
+curl.exe -i -X POST http://127.0.0.1:8000/api/v1/chat -H "Content-Type: application/json" -H "X-API-Key: $k" -d '{\"mensaje\":\"hola\"}'
+```
+
+Documentación interactiva: `http://localhost:8000/docs`.
+
+### 5. Iniciar el Sistema Principal
+
+1. Abrí `/Nexcell-Escritorio` en tu IDE (ej. IntelliJ IDEA) y sincronizá las dependencias de Maven.
+2. Configurá `META-INF/persistence.xml` con los datos de tu MySQL (puerto, usuario y contraseña).
+3. En la configuración de ejecución de `Main` agregá las variables de entorno:
+   ```
+   NEXCELL_AI_API_KEY=nxc_key_del_tenant_escritorio
+   NEXCELL_AI_API_URL=http://127.0.0.1:8000
+   ```
+   (`NEXCELL_AI_API_URL` es opcional; por defecto es `http://localhost:8000`.)
+4. Ejecutá `Main.java`, iniciá sesión y usá el botón **Asistente**.
+
+Si IntelliJ ya estaba abierto cuando creaste las variables a nivel Windows, cerralo y abrilo de nuevo.
+
+## Solución de problemas
+
+| Síntoma | Causa probable |
 |---|---|
-| **Generar backup manual** | Elegís dónde guardar el archivo `.sql` y se genera al instante. El nombre sugerido incluye fecha y hora. |
-| **Programar backup** | Elegís día, mes, año, hora y minutos (debe ser a futuro). Se crea una tarea de Windows llamada `Nexcell_Backup_Auto` que genera el backup en `C:\backups_nexcell`. Al programar uno nuevo, reemplaza al anterior. |
-| **Restaurar backup** | Pide confirmación y una **doble autorización**: usuario y contraseña de un Administrador **y** de un Gerente. Luego elegís el archivo `.sql` a restaurar. Se recomienda reiniciar el sistema después. |
+| La API no arranca: `falta la variable de entorno ..._API_KEY_HASH` | Falta el hash de un tenant en el `.env`, o el nombre no coincide con `api_key_hash_env` del `.yaml` |
+| `debe ser un hash SHA-256 (64 caracteres)` | Pegaste la key en vez del hash, o hay espacios/comillas |
+| `unexpected character "/" in variable name` (Docker) | Comentario con `//` en el `.env`; usar `#` |
+| `ports are not available: 3307` | Otro proceso usa el puerto; usar el 3308 o liberar el otro |
+| `Health check BD: FAIL` | MySQL apagado, `DB_PORT` o `DB_PASS` incorrectos |
+| `401 API key inválida` | La key del cliente no corresponde al hash cargado en el servidor |
+| `429` | Se superó el límite de pedidos del tenant |
+| Error 500 en `/chat` | Revisá el log de la API: suele ser `GROQ_API_KEY` o el modelo (`LLM_MODEL`) |
+| El chat dice que falta `NEXCELL_AI_API_KEY` | La app Java no recibe la variable de entorno (revisar la configuración de ejecución) |
+| El chat dice que no se puede conectar | La API está apagada o la URL/puerto es otro |
 
-### Consideraciones importantes
+Los errores HTTP detallados que recibe el cliente Java se imprimen en la consola con el prefijo `[Asistente]`.
 
-- **Ejecutá el IDE (o el programa) como Administrador** para poder programar backups; si no, Windows rechaza la creación de la tarea ("Error de Permisos").
-- El equipo debe estar **encendido** (o en suspensión, ya que la tarea puede despertarlo) a la hora programada.
-- Los archivos generados se guardan en `C:\backups_nexcell`. Restringí el acceso a esa carpeta, porque los backups contienen los datos del negocio.
-- **Restaurar reemplaza los datos actuales** de la base con los del archivo elegido. Hacé un backup manual antes de restaurar.
+## Tests
 
----
+```
+cd nexcell-ai-api
+pip install -r requirements-dev.txt
+pytest
+```
 
-## 10. Solución de problemas
+Las evaluaciones del chatbot están en `nexcell-ai-api/evals/` (ver su `README.md`).
 
-| Problema | Posible causa y solución |
-|---|---|
-| `Communications link failure` o no conecta a la base | MySQL no está iniciado, o el puerto/usuario/contraseña en `persistence.xml` son incorrectos. |
-| `Unknown database 'nexcell_db'` | Falta crear la base de datos (paso 4). |
-| `PROCEDURE ... does not exist` | Falta ejecutar el script de procedimientos almacenados (paso 5). |
-| Se pierden los datos al reiniciar | `hibernate.hbm2ddl.auto` quedó en `create`; cambialo a `update` (paso 7). |
-| Errores de librerías (`ClassNotFoundException`, imports en rojo) | Maven no descargó las dependencias; recargá el proyecto (paso 3). |
-| `Stock insuficiente en la base de datos.` | La venta se canceló completa porque algún producto no tenía stock suficiente. Es el comportamiento esperado. |
-| Error de versión de Java | Verificá que el IDE use un JDK 17 o superior (*File > Project Structure > SDK*). |
-| El backup manual falla o dice "Error crítico de sistema" | La ruta de `mysqldump.exe` en `BackupController` es incorrecta, el puerto no coincide, o falta `NEXCELL_DB_PASS` (sección 9). |
-| "Windows rechazó la orden. Ejecute su IDE como Administrador." | Al programar el backup faltan permisos. Abrí el IDE o el programa con *Ejecutar como administrador*. |
-| "Autorización denegada" al restaurar | Hay que ingresar credenciales válidas de un Administrador y de un Gerente a la vez. |
+## Seguridad
+
+- No subir `.env`, claves de Groq ni contraseñas. Si una clave llegó a subirse al historial de git, revocarla y generar otra.
+- Las API keys se guardan solo como hash; no se pueden recuperar. Si se pierde una, generar una nueva con `keygen`.
+- El tenant `escritorio` solo puede consultar datos; crear clientes y ventas se hace desde las pantallas de la aplicación.
