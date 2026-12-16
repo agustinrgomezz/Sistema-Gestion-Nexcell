@@ -78,6 +78,8 @@ public class VendedorUI extends JFrame {
         btnCerrarSesion.setForeground(new Color(224, 82, 82));
         btnCerrarSesion.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnCerrarSesion.setMargin(new Insets(8, 20, 8, 20));
+        panelInferior.add(AsistenteUI.crearBoton(this));
+        panelInferior.add(Box.createHorizontalStrut(10));
         panelInferior.add(btnCerrarSesion);
 
         add(panelInferior, BorderLayout.SOUTH);

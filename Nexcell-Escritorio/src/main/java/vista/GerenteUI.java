@@ -73,6 +73,8 @@ public class GerenteUI extends JFrame {
         panelInferior.setBorder(BorderFactory.createEmptyBorder(10, 30, 20, 30));
         btnCerrarSesion = crearBotonEstilizado("Cerrar Sesión");
         btnCerrarSesion.setForeground(new Color(224, 82, 82));
+        panelInferior.add(AsistenteUI.crearBoton(this));
+        panelInferior.add(Box.createHorizontalStrut(10));
         panelInferior.add(btnCerrarSesion);
         add(panelInferior, BorderLayout.SOUTH);
     }

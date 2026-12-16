@@ -62,6 +62,8 @@ public class AdminUI extends JFrame {
         JPanel panelDer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         btnCerrarSesion = crearBotonEstilizado("Cerrar Sesión");
         btnCerrarSesion.setForeground(new Color(224, 82, 82));
+        panelDer.add(AsistenteUI.crearBoton(this));
+        panelDer.add(Box.createHorizontalStrut(10));
         panelDer.add(btnCerrarSesion);
 
         panelInferior.add(panelIzq, BorderLayout.WEST);

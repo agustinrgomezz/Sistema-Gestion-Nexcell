@@ -212,7 +212,14 @@ def test_tenants_con_la_misma_key_se_rechazan():
 
 def test_yaml_real_del_repo_carga(monkeypatch):
     monkeypatch.setenv("NEXCELL_API_KEY_HASH", hash_api_key("k"))
+    monkeypatch.setenv("NEXCELL_ESCRITORIO_API_KEY_HASH", hash_api_key("k2"))
     monkeypatch.delenv("NEXCELL_TENANTS_DIR", raising=False)
     registro = cargar_tenants()
     assert registro.autenticar("k").id == "nexcell"
     assert "crear_venta" in registro.obtener("nexcell").tools
+    assert registro.autenticar("k2").id == "escritorio"
+    escritorio = registro.obtener("escritorio")
+    assert "crear_venta" not in escritorio.tools
+    assert "crear_cliente" not in escritorio.tools
+    assert "consultar_stock" in escritorio.tools
+    assert escritorio.system_prompt

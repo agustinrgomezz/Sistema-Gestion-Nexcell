@@ -21,7 +21,7 @@ if (Test-Path ".env") {
 
 # Overrides para desarrollo local
 $env:DB_HOST = "localhost"
-$env:DB_PORT = "3307"          # Puerto host del contenedor MySQL
+$env:DB_PORT = "3308"
 $env:DB_NAME = "nexcell_db"
 $env:DB_USER = "root"
 $env:ENVIRONMENT = "development"
