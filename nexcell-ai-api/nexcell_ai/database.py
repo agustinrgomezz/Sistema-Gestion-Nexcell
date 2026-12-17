@@ -4,6 +4,7 @@ Compatible con MySQL, PostgreSQL y SQLite.
 """
 import logging
 import os
+import ssl
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any, AsyncGenerator, Optional
@@ -35,6 +36,8 @@ class DBConfig:
     max_overflow: int = 10
     pool_timeout: int = 30
     pool_recycle: int = 3600
+    ssl: bool = False                # Conexión cifrada (TLS) a MySQL
+    ssl_ca: str = ""                 # Certificado CA para verificar al servidor (opcional)
 
     @classmethod
     def from_env(cls) -> "DBConfig":
@@ -61,7 +64,26 @@ class DBConfig:
             max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "10")),
             pool_timeout=int(os.getenv("DB_POOL_TIMEOUT", "30")),
             pool_recycle=int(os.getenv("DB_POOL_RECYCLE", "3600")),
+            ssl=os.getenv("DB_SSL", "false").strip().lower() in ("1", "true", "yes", "si", "sí"),
+            ssl_ca=os.getenv("DB_SSL_CA", "").strip(),
         )
+
+    def connect_args(self) -> dict:
+        """Argumentos extra del driver. Con DB_SSL=true la conexión va cifrada (TLS).
+
+        - Con DB_SSL_CA: se verifica el certificado del servidor (recomendado en producción).
+        - Sin DB_SSL_CA: se cifra pero NO se verifica la identidad (MySQL genera un certificado
+          propio; sirve para desarrollo local, donde además evita el error 2061).
+        """
+        if self.dialect != "mysql" or not self.ssl:
+            return {}
+        if self.ssl_ca:
+            contexto = ssl.create_default_context(cafile=self.ssl_ca)
+        else:
+            contexto = ssl.create_default_context()
+            contexto.check_hostname = False
+            contexto.verify_mode = ssl.CERT_NONE
+        return {"ssl": contexto}
 
     def build_url(self) -> URL:
         """Construye URL de conexión SQLAlchemy según dialecto."""
@@ -111,6 +133,10 @@ class DatabaseManager:
         # SQLite no usa pool tradicional
         if self.config.dialect == "sqlite":
             pool_kwargs = {"poolclass": None}
+
+        argumentos = self.config.connect_args()
+        if argumentos:
+            pool_kwargs["connect_args"] = argumentos
 
         self._engine = create_async_engine(url, **pool_kwargs)
         self._session_factory = async_sessionmaker(
