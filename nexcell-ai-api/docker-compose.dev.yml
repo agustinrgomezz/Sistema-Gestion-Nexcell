@@ -41,6 +41,7 @@ services:
       - NEXCELL_ESCRITORIO_API_KEY_HASH=${NEXCELL_ESCRITORIO_API_KEY_HASH}
       - DB_HOST=host.docker.internal
       - DB_PORT=3307
+      - DB_SSL=${DB_SSL:-false}
       # n8n webhook en dev usa host.docker.internal:5679 (puerto host mapeado)
       - N8N_WEBHOOK_URL=http://host.docker.internal:5679/webhook/${N8N_WEBHOOK_ID}
     volumes:
