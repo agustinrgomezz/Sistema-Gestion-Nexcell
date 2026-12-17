@@ -68,3 +68,15 @@ async def test_si_sigue_vacia_se_da_un_mensaje_claro():
 def test_el_prompt_explica_de_donde_sale_el_id():
     prompt = AgenteNexcell(api_key="test").default_system_prompt
     assert "NUNCA inventes un ID" in prompt
+
+
+async def test_buscar_productos_avisa_si_existe_pero_esta_agotado(db):
+    await db.execute_update(
+        "INSERT INTO productos VALUES (98, 'Apple', 'AirPods Max', 400, 0, 'Auricular', '', 1, NULL)")
+    texto = await buscar_productos(texto="AirPods Max")
+    assert "SIN STOCK" in texto and "(ID: 98)" in texto
+
+
+async def test_buscar_productos_sigue_diciendo_no_se_encontraron_si_no_existe(db):
+    texto = await buscar_productos(texto="Pixel 9")
+    assert "No se encontraron" in texto and "SIN STOCK" not in texto

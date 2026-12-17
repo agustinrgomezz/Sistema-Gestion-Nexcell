@@ -108,6 +108,25 @@ async def buscar_productos(
 
     resultados = await db.execute(query, params)
 
+    if not resultados and solo_con_stock:
+        # Puede que el producto exista pero esté agotado: se lo decimos al modelo
+        # en vez de dejarlo reintentando búsquedas que siempre dan vacío.
+        sin_filtro_stock = " AND ".join(c for c in condiciones if c != "stock > 0")
+        agotados = await db.execute(
+            query.replace(where_clause, sin_filtro_stock), params
+        )
+        if agotados:
+            lineas = [
+                "⚠️ No hay stock de lo que se buscó. Existen estos productos, pero están "
+                f"SIN STOCK ({len(agotados)}):\n"
+            ]
+            for p in agotados:
+                lineas.append(
+                    f"  ❌ **{p['marca']} {p['nombre']}** (ID: {p['id']}) "
+                    f"| ${p['precio']:,.0f} | Stock: {p['stock']} (SIN STOCK)"
+                )
+            return "\n".join(lineas)
+
     if not resultados:
         filtros = []
         if categoria: filtros.append(f"categoría={categoria}")
