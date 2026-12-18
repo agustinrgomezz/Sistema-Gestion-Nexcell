@@ -404,7 +404,7 @@ public class VendedorController {
 
                 if (exito) {
                     utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "N8N", "Llamando a notificarVentaN8n...");
-                    notificarVentaN8n(clienteActual[0], totResumen);
+                    notificarVentaN8n(clienteActual[0], totResumen, itemsCarrito);
 
                     ventanaVenta.mostrarExito("¡Venta registrada exitosamente!", "Venta Exitosa");
                     cargarTablaVentas();
@@ -468,7 +468,46 @@ public class VendedorController {
         return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
-    private void notificarVentaN8n(modelo.Cliente cliente, double totalVenta) {
+    private String construirPayloadVentaN8n(modelo.Cliente cliente, double totalVenta, List<Object[]> itemsCarrito, Long usuarioId) {
+        StringBuilder items = new StringBuilder("[");
+        for (int i = 0; i < itemsCarrito.size(); i++) {
+            Object[] fila = itemsCarrito.get(i); // {id, nombre, precio unit., cantidad, subtotal}
+            if (i > 0) items.append(",");
+            items.append(String.format(Locale.US,
+                "{\"producto_id\":%s,\"nombre\":\"%s\",\"cantidad\":%s,\"precio_unitario\":%.2f,\"subtotal\":%.2f}",
+                fila[0],
+                escaparJson(String.valueOf(fila[1])),
+                fila[3],
+                ((Number) fila[2]).doubleValue(),
+                ((Number) fila[4]).doubleValue()));
+        }
+        items.append("]");
+
+        StringBuilder resumen = new StringBuilder();
+        for (Object[] fila : itemsCarrito) {
+            if (resumen.length() > 0) resumen.append(", ");
+            resumen.append(fila[3]).append(" x ").append(fila[1]);
+        }
+        String fecha = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+
+        return String.format(Locale.US,
+            "{\"evento\":\"venta.creada\",\"origen\":\"escritorio\",\"timestamp\":%d,\"venta_id\":null,"
+                + "\"cliente\":\"%s\",\"dni\":\"%s\",\"email\":\"%s\",\"vendedor\":\"%s\","
+                + "\"fecha\":\"%s\",\"resumenProductos\":\"%s\",\"total\":%.2f,"
+                + "\"usuario_id\":%s,\"items\":%s}",
+            System.currentTimeMillis() / 1000,
+            escaparJson(cliente.getNombre() + " " + cliente.getApellido()),
+            escaparJson(cliente.getDni()),
+            escaparJson(cliente.getEmail()),
+            escaparJson(vendedorLogueado.getUsername()),
+            escaparJson(fecha),
+            escaparJson(resumen.toString()),
+            totalVenta,
+            usuarioId == null ? "null" : usuarioId.toString(),
+            items);
+    }
+
+    private void notificarVentaN8n(modelo.Cliente cliente, double totalVenta, List<Object[]> itemsCarrito) {
         if (N8N_WEBHOOK_URL == null || N8N_WEBHOOK_URL.isBlank()) {
             System.err.println("n8n: falta la variable de entorno NEXCELL_N8N_WEBHOOK_URL; no se notifica la venta.");
             utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "N8N",
@@ -476,16 +515,13 @@ public class VendedorController {
             return;
         }
 
+        // Se arma el JSON ANTES de lanzar el hilo (el carrito se descarta al cerrar la ventana de venta)
+        final String jsonPayload = construirPayloadVentaN8n(cliente, totalVenta, itemsCarrito, vendedorLogueado.getId());
+        final String dni = cliente.getDni();
+
         new Thread(() -> {
             try {
-                String jsonPayload = String.format(Locale.US,
-                    "{\"cliente\":\"%s\",\"dni\":\"%s\",\"total\":%.2f}",
-                    escaparJson(cliente.getNombre() + " " + cliente.getApellido()),
-                    escaparJson(cliente.getDni()),
-                    totalVenta
-                );
-
-                System.out.println("n8n -> Enviando venta a n8n (DNI " + cliente.getDni() + ")");
+                System.out.println("n8n -> Enviando venta a n8n (DNI " + dni + ")");
                 System.out.println("n8n -> Payload: " + jsonPayload);
 
                 HttpClient client = HttpClient.newBuilder()
@@ -507,11 +543,11 @@ public class VendedorController {
                 if (response.statusCode() >= 400) {
                     utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "N8N",
                         "El webhook de n8n respondió con error " + response.statusCode()
-                            + " para el cliente DNI " + cliente.getDni());
+                            + " para el cliente DNI " + dni);
                 }
             } catch (java.net.http.HttpTimeoutException ex) {
                 utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.ALERTA, "N8N",
-                    "Timeout al notificar la venta a n8n (DNI " + cliente.getDni()
+                    "Timeout al notificar la venta a n8n (DNI " + dni
                         + "). La venta se guardó igual en la base de datos.");
                 System.err.println("Timeout en hilo de n8n: " + ex.getMessage());
             } catch (Throwable ex) {
@@ -521,6 +557,7 @@ public class VendedorController {
             }
         }).start();
     }
+
 
     // =========================================================================
     // 4. MIS REPORTES Y EXPORTACIÓN
