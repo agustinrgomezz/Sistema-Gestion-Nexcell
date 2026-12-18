@@ -115,7 +115,13 @@ async def crear_venta(
                 "cliente_nombre": f"{cliente['nombre']} {cliente['apellido']}",
                 "total": float(total_venta),
                 "items": [
-                    {"producto_id": i["producto_id"], "nombre": i["producto_nombre"], "cantidad": i["cantidad"]}
+                    {
+                        "producto_id": i["producto_id"],
+                        "nombre": i["producto_nombre"],
+                        "cantidad": i["cantidad"],
+                        "precio_unitario": float(i["precio_unitario"]),
+                        "subtotal": float(i["subtotal"]),
+                    }
                     for i in items_validados
                 ],
                 "usuario_id": usuario_id,

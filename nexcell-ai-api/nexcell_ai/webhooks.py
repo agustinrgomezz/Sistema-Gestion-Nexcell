@@ -93,32 +93,50 @@ async def _post_with_retry(
         logger.error(f"❌ n8n webhook falló tras {max_attempts} intentos")
 
 
+def construir_payload_venta(venta_data: dict, origen: str = "chatbot") -> dict:
+    """
+    Payload ÚNICO de venta para n8n. Lo usan el chatbot y (con las mismas claves) la app de escritorio.
+
+    Claves (siempre presentes, con null si no hay dato):
+        evento, origen, timestamp, venta_id, cliente, dni, total, usuario_id,
+        items[{producto_id, nombre, cantidad, precio_unitario, subtotal}]
+    "cliente", "dni" y "total" se mantienen para no romper el workflow de n8n existente.
+    """
+    return {
+        "evento": "venta.creada",
+        "origen": origen,                      # "chatbot" | "escritorio"
+        "timestamp": int(time.time()),         # epoch en segundos
+        "venta_id": venta_data.get("venta_id"),
+        "cliente": venta_data.get("cliente_nombre"),
+        "dni": venta_data.get("cliente_dni"),
+        "total": venta_data.get("total"),
+        "usuario_id": venta_data.get("usuario_id"),
+        "items": [
+            {
+                "producto_id": i.get("producto_id"),
+                "nombre": i.get("nombre"),
+                "cantidad": i.get("cantidad"),
+                "precio_unitario": i.get("precio_unitario"),
+                "subtotal": i.get("subtotal"),
+            }
+            for i in (venta_data.get("items") or [])
+        ],
+    }
+
+
 async def notify_n8n_venta_creada(venta_data: dict) -> None:
     """
     Notifica a n8n que se creó una venta.
     Fire-and-forget: se ejecuta en background task, no bloquea.
 
     Args:
-        venta_data: Dict con venta_id, cliente_dni, cliente_nombre, items, total, usuario_id, tenant_id
+        venta_data: Dict con venta_id, cliente_dni, cliente_nombre, items, total, usuario_id
     """
     if _n8n_config is None:
         logger.debug("n8n no configurado, saltando webhook")
         return
 
-    # Payload compatible con tu n8n actual (cliente, dni, total)
-    # + campos extra para que n8n tenga todo el contexto
-    payload = {
-        "evento": "venta.creada",
-        "timestamp": time.time(),  # epoch seconds
-        "cliente": venta_data.get("cliente_nombre"),
-        "dni": venta_data.get("cliente_dni"),
-        "total": venta_data.get("total"),
-        # Extras útiles para n8n
-        "venta_id": venta_data.get("venta_id"),
-        "items": venta_data.get("items"),
-        "usuario_id": venta_data.get("usuario_id"),
-        "tenant_id": venta_data.get("tenant_id"),
-    }
+    payload = construir_payload_venta(venta_data, origen=venta_data.get("origen", "chatbot"))
 
     headers = {"Content-Type": "application/json"}
     body_bytes = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode()
@@ -126,7 +144,7 @@ async def notify_n8n_venta_creada(venta_data: dict) -> None:
     if _n8n_config.secret:
         signature = _build_signature(body_bytes, _n8n_config.secret)
         headers["X-N8N-Signature"] = signature
-        headers["X-Tenant-ID"] = str(venta_data.get("tenant_id", ""))
+        headers["X-Origen"] = payload["origen"]
 
     # Disparar en background (no await)
     tarea = asyncio.create_task(
