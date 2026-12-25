@@ -722,9 +722,11 @@ public class AdminController {
     }
 
     private void cerrarSesion() {
+        utilidades.SesionActual.cerrar();
         int confirmacion = JOptionPane.showConfirmDialog(vistaPrincipal,
                 "¿Estás seguro que querés salir del panel de administración?", "Cerrar Sesión",
                 JOptionPane.YES_NO_OPTION);
+
         if (confirmacion == JOptionPane.YES_OPTION) {
             utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "SEGURIDAD",
                     "El Administrador cerró sesión.");

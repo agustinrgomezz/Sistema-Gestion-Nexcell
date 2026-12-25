@@ -10,6 +10,8 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Cliente HTTP del asistente de IA de Nexcell (la API de Python).
@@ -18,7 +20,10 @@ import java.time.Duration;
  *   NEXCELL_AI_API_KEY  -> API key del asistente (obligatoria; la key original "nxc_...", NO el hash)
  *   NEXCELL_AI_API_URL  -> dirección de la API (opcional, por defecto http://localhost:8000)
  *
- * enviar() es BLOQUEANTE (puede tardar varios segundos): llamarlo siempre desde un SwingWorker.
+ * Si se crea con el ID de un usuario, la API guarda sus conversaciones en la base de datos
+ * y este cliente puede listarlas, retomarlas y eliminarlas.
+ *
+ * Todos los métodos de red son BLOQUEANTES: llamarlos siempre desde un SwingWorker.
  */
 public class AsistenteClient {
 
@@ -31,25 +36,66 @@ public class AsistenteClient {
         }
     }
 
+    /** Resumen de una conversación guardada. */
+    public static class Conversacion {
+        public final String id;
+        public final String titulo;
+        public final String actualizada;
+
+        public Conversacion(String id, String titulo, String actualizada) {
+            this.id = id;
+            this.titulo = titulo;
+            this.actualizada = actualizada;
+        }
+
+        @Override
+        public String toString() {
+            String fecha = actualizada.length() >= 16 ? actualizada.substring(0, 16) : actualizada;
+            return fecha + "  -  " + (titulo.isBlank() ? "Conversación" : titulo);
+        }
+    }
+
+    /** Un mensaje del historial: rol "user" o "assistant". */
+    public static class Mensaje {
+        public final String rol;
+        public final String contenido;
+
+        public Mensaje(String rol, String contenido) {
+            this.rol = rol;
+            this.contenido = contenido;
+        }
+    }
+
     private final HttpClient http = HttpClient.newBuilder()
-        .version(HttpClient.Version.HTTP_1_1) // uvicorn no habla HTTP/2: evita fallos en los POST
-        .connectTimeout(Duration.ofSeconds(5))
-        .build();
+            .version(HttpClient.Version.HTTP_1_1) // uvicorn no habla HTTP/2: evita fallos en los POST
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
     private final String baseUrl;
     private final String apiKey;
+    private final Long usuarioId;
     private String conversationId;
 
     public AsistenteClient() {
-        this(System.getenv("NEXCELL_AI_API_URL"), System.getenv("NEXCELL_AI_API_KEY"));
+        this(null);
+    }
+
+    /** Con usuarioId, las conversaciones se guardan a su nombre en la base de datos. */
+    public AsistenteClient(Long usuarioId) {
+        this(System.getenv("NEXCELL_AI_API_URL"), System.getenv("NEXCELL_AI_API_KEY"), usuarioId);
     }
 
     public AsistenteClient(String baseUrl, String apiKey) {
+        this(baseUrl, apiKey, null);
+    }
+
+    public AsistenteClient(String baseUrl, String apiKey, Long usuarioId) {
         String url = (baseUrl == null || baseUrl.isBlank()) ? "http://localhost:8000" : baseUrl.trim();
         while (url.endsWith("/")) {
             url = url.substring(0, url.length() - 1);
         }
         this.baseUrl = url;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
+        this.usuarioId = usuarioId;
     }
 
     public boolean estaConfigurado() {
@@ -60,15 +106,24 @@ public class AsistenteClient {
         return baseUrl;
     }
 
+    /** true si las conversaciones de este cliente se guardan (hay un usuario identificado). */
+    public boolean guardaHistorial() {
+        return usuarioId != null;
+    }
+
+    public String getConversationId() {
+        return conversationId;
+    }
+
     /** Descarta el contexto: la próxima consulta empieza una conversación nueva. */
     public void nuevaConversacion() {
         conversationId = null;
     }
 
+    // ---- Chat ----
+
     public String enviar(String mensaje) throws AsistenteException {
-        if (!estaConfigurado()) {
-            throw new AsistenteException("El asistente no está configurado: falta la variable de entorno NEXCELL_AI_API_KEY.");
-        }
+        exigirConfigurado();
         String texto = mensaje == null ? "" : mensaje.trim();
         if (texto.isEmpty()) {
             throw new AsistenteException("Escribí una consulta.");
@@ -77,32 +132,16 @@ public class AsistenteClient {
             throw new AsistenteException("La consulta es demasiado larga (máximo " + MAX_MENSAJE + " caracteres).");
         }
 
-        HttpRequest.Builder pedido = HttpRequest.newBuilder(URI.create(baseUrl + "/api/v1/chat"))
-            .timeout(Duration.ofSeconds(60))
-            .header("Content-Type", "application/json; charset=utf-8")
-            .header("X-API-Key", apiKey);
+        HttpRequest.Builder pedido = base("/api/v1/chat")
+                .timeout(Duration.ofSeconds(60))
+                .header("Content-Type", "application/json; charset=utf-8");
         if (conversationId != null) {
             pedido.header("X-Conversation-ID", conversationId);
         }
         pedido.POST(HttpRequest.BodyPublishers.ofString("{\"mensaje\":" + comillas(texto) + "}", StandardCharsets.UTF_8));
 
-        HttpResponse<String> respuesta;
-        try {
-            respuesta = http.send(pedido.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        } catch (ConnectException | HttpConnectTimeoutException e) {
-            throw new AsistenteException("No se pudo conectar con el asistente en " + baseUrl + ". ¿Está encendida la API?");
-        } catch (HttpTimeoutException e) {
-            throw new AsistenteException("El asistente tardó demasiado en responder. Probá de nuevo.");
-        } catch (IOException e) {
-            System.err.println("[Asistente] Falló la comunicación: " + e);
-            throw new AsistenteException("Falló la comunicación con el asistente.");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new AsistenteException("La consulta fue cancelada.");
-        }
-
-        int estado = respuesta.statusCode();
-        if (estado == 200) {
+        HttpResponse<String> respuesta = ejecutar(pedido);
+        if (respuesta.statusCode() == 200) {
             String texto200 = leerCampoTexto(respuesta.body(), "respuesta");
             if (texto200 == null) {
                 System.err.println("[Asistente] Respuesta ilegible: " + recortar(respuesta.body()));
@@ -114,20 +153,123 @@ public class AsistenteClient {
             }
             return texto200;
         }
+        throw errorDeEstado(respuesta);
+    }
 
-        // Detalle técnico para la consola (el usuario ve solo el mensaje amigable de abajo)
+    // ---- Historial (requiere usuario identificado) ----
+
+    /** Conversaciones guardadas del usuario, las más recientes primero. */
+    public List<Conversacion> listarConversaciones() throws AsistenteException {
+        exigirHistorial();
+        HttpResponse<String> r = ejecutar(base("/api/v1/conversations").timeout(Duration.ofSeconds(15)).GET());
+        if (r.statusCode() != 200) {
+            throw errorDeEstado(r);
+        }
+        List<Conversacion> lista = new ArrayList<>();
+        for (String obj : leerArray(r.body(), "conversations")) {
+            String id = leerCampoTexto(obj, "conversation_id");
+            if (id != null) {
+                lista.add(new Conversacion(id, nz(leerCampoTexto(obj, "titulo")), nz(leerCampoTexto(obj, "actualizada"))));
+            }
+        }
+        return lista;
+    }
+
+    /** Trae los mensajes de una conversación guardada y la deja como la conversación actual. */
+    public List<Mensaje> cargarConversacion(String id) throws AsistenteException {
+        exigirHistorial();
+        HttpResponse<String> r = ejecutar(base("/api/v1/conversations/" + id).timeout(Duration.ofSeconds(15)).GET());
+        if (r.statusCode() != 200) {
+            throw errorDeEstado(r);
+        }
+        List<Mensaje> mensajes = new ArrayList<>();
+        for (String obj : leerArray(r.body(), "messages")) {
+            String rol = leerCampoTexto(obj, "role");
+            String contenido = leerCampoTexto(obj, "content");
+            if (rol != null && contenido != null) {
+                mensajes.add(new Mensaje(rol, contenido));
+            }
+        }
+        conversationId = id;
+        return mensajes;
+    }
+
+    public void eliminarConversacion(String id) throws AsistenteException {
+        exigirHistorial();
+        HttpResponse<String> r = ejecutar(base("/api/v1/conversations/" + id).timeout(Duration.ofSeconds(15)).DELETE());
+        if (r.statusCode() != 200) {
+            throw errorDeEstado(r);
+        }
+        if (id.equals(conversationId)) {
+            conversationId = null;
+        }
+    }
+
+    // ---- Comunicación ----
+
+    private HttpRequest.Builder base(String ruta) {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + ruta)).header("X-API-Key", apiKey);
+        if (usuarioId != null) {
+            b.header("X-Usuario-ID", usuarioId.toString());
+        }
+        return b;
+    }
+
+    private HttpResponse<String> ejecutar(HttpRequest.Builder pedido) throws AsistenteException {
+        try {
+            return http.send(pedido.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (ConnectException | HttpConnectTimeoutException e) {
+            throw new AsistenteException("No se pudo conectar con el asistente en " + baseUrl + ". ¿Está encendida la API?");
+        } catch (HttpTimeoutException e) {
+            throw new AsistenteException("El asistente tardó demasiado en responder. Probá de nuevo.");
+        } catch (IOException e) {
+            System.err.println("[Asistente] Falló la comunicación: " + e);
+            throw new AsistenteException("Falló la comunicación con el asistente.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AsistenteException("La consulta fue cancelada.");
+        }
+    }
+
+    private AsistenteException errorDeEstado(HttpResponse<String> respuesta) {
+        int estado = respuesta.statusCode();
+        // Detalle técnico para la consola (el usuario ve solo el mensaje amigable)
         System.err.println("[Asistente] HTTP " + estado + " -> " + recortar(respuesta.body()));
+        String detalle = nz(leerCampoTexto(respuesta.body(), "detail"));
 
         if (estado == 401) {
-            throw new AsistenteException("La API key del asistente no es válida. Revisá la variable NEXCELL_AI_API_KEY.");
+            return new AsistenteException("La API key del asistente no es válida. Revisá la variable NEXCELL_AI_API_KEY.");
+        }
+        if (estado == 404) {
+            return new AsistenteException("Esa conversación ya no existe. Empezá una nueva.");
         }
         if (estado == 429) {
-            throw new AsistenteException("Hay demasiadas consultas seguidas. Esperá unos segundos e intentá de nuevo.");
+            return new AsistenteException("Hay demasiadas consultas seguidas. Esperá unos segundos e intentá de nuevo.");
+        }
+        if (estado == 400 && detalle.contains("X-Usuario-ID")) {
+            return new AsistenteException("Tu usuario no está habilitado para usar el asistente.");
         }
         if (estado == 400 || estado == 422) {
-            throw new AsistenteException("El asistente no pudo entender la consulta. Probá con otras palabras.");
+            return new AsistenteException("El asistente no pudo entender la consulta. Probá con otras palabras.");
         }
-        throw new AsistenteException("El asistente tuvo un problema (código " + estado + "). Intentá de nuevo en un momento.");
+        return new AsistenteException("El asistente tuvo un problema (código " + estado + "). Intentá de nuevo en un momento.");
+    }
+
+    private void exigirConfigurado() throws AsistenteException {
+        if (!estaConfigurado()) {
+            throw new AsistenteException("El asistente no está configurado: falta la variable de entorno NEXCELL_AI_API_KEY.");
+        }
+    }
+
+    private void exigirHistorial() throws AsistenteException {
+        exigirConfigurado();
+        if (usuarioId == null) {
+            throw new AsistenteException("El historial requiere haber iniciado sesión.");
+        }
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
     }
 
     private static String recortar(String s) {
@@ -197,6 +339,72 @@ public class AsistenteClient {
                 }
                 if (clave.equals(campo)) {
                     return valor;
+                }
+            } else {
+                saltarValor(json, pos);
+            }
+            saltarEspacios(json, pos);
+            if (pos[0] < json.length() && json.charAt(pos[0]) == ',') {
+                pos[0]++;
+            }
+        }
+    }
+
+    /**
+     * Devuelve los elementos de una lista JSON de primer nivel (cada uno como texto JSON, listo para
+     * pasarlo a leerCampoTexto). Lista vacía si el campo no existe o no es una lista.
+     */
+    static List<String> leerArray(String json, String campo) {
+        List<String> elementos = new ArrayList<>();
+        if (json == null) {
+            return elementos;
+        }
+        int[] pos = {0};
+        saltarEspacios(json, pos);
+        if (pos[0] >= json.length() || json.charAt(pos[0]) != '{') {
+            return elementos;
+        }
+        pos[0]++;
+        while (true) {
+            saltarEspacios(json, pos);
+            if (pos[0] >= json.length() || json.charAt(pos[0]) == '}') {
+                return elementos;
+            }
+            String clave = leerString(json, pos);
+            if (clave == null) {
+                return elementos;
+            }
+            saltarEspacios(json, pos);
+            if (pos[0] >= json.length() || json.charAt(pos[0]) != ':') {
+                return elementos;
+            }
+            pos[0]++;
+            saltarEspacios(json, pos);
+            if (pos[0] >= json.length()) {
+                return elementos;
+            }
+            if (clave.equals(campo) && json.charAt(pos[0]) == '[') {
+                pos[0]++;
+                while (true) {
+                    saltarEspacios(json, pos);
+                    if (pos[0] >= json.length() || json.charAt(pos[0]) == ']') {
+                        return elementos;
+                    }
+                    if (json.charAt(pos[0]) == ',') {
+                        pos[0]++;
+                        continue;
+                    }
+                    int inicio = pos[0];
+                    saltarValor(json, pos);
+                    if (pos[0] == inicio) {
+                        return elementos; // JSON mal formado: evita un bucle infinito
+                    }
+                    elementos.add(json.substring(inicio, pos[0]).trim());
+                }
+            }
+            if (json.charAt(pos[0]) == '"') {
+                if (leerString(json, pos) == null) {
+                    return elementos;
                 }
             } else {
                 saltarValor(json, pos);

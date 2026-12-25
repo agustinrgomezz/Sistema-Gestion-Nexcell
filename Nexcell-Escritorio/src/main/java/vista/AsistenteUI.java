@@ -2,18 +2,24 @@ package vista;
 
 import utilidades.AsistenteClient;
 import utilidades.AsistenteClient.AsistenteException;
+import utilidades.AsistenteClient.Conversacion;
+import utilidades.AsistenteClient.Mensaje;
 import utilidades.GestorLogs;
+import utilidades.SesionActual;
 
 import javax.swing.*;
 import javax.swing.text.html.HTMLEditorKit;
 import javax.swing.text.html.StyleSheet;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.regex.Pattern;
 
 /**
  * Ventana de chat con el asistente de IA de Nexcell (solo consultas).
- * Cada ventana abierta es una conversación nueva; al cerrarla (o al cerrar sesión) se pierde el contexto.
+ * Al abrirla empieza una conversación nueva. Las conversaciones se guardan a nombre del usuario
+ * que inició sesión y se pueden retomar o eliminar desde el selector "Historial".
  */
 public class AsistenteUI extends JDialog {
 
@@ -21,12 +27,19 @@ public class AsistenteUI extends JDialog {
             "Hola, soy el asistente de Nexcell. Puedo consultar stock, precios, categorías, clientes, "
             + "historial de compras y estadísticas de ventas.";
 
-    private final AsistenteClient cliente = new AsistenteClient();
+    private final AsistenteClient cliente = new AsistenteClient(SesionActual.getUsuarioId());
     private final JEditorPane panelChat = new JEditorPane();
     private final JTextField campoEntrada = new JTextField();
     private final JButton btnEnviar = new JButton("Enviar");
     private final JLabel lblEstado = new JLabel(" ");
     private final StringBuilder conversacion = new StringBuilder();
+
+    // Historial (solo si hay un usuario identificado)
+    private final JComboBox<String> comboHistorial = new JComboBox<>();
+    private final JButton btnNueva = new JButton("Nueva");
+    private final JButton btnEliminar = new JButton("Eliminar");
+    private List<Conversacion> guardadas = new ArrayList<>();
+    private boolean actualizandoCombo = false;
 
     /** Botón listo para agregar a cualquier pantalla: abre (o trae al frente) el asistente. */
     public static JButton crearBoton(Window padre) {
@@ -48,9 +61,28 @@ public class AsistenteUI extends JDialog {
     public AsistenteUI(Window padre) {
         super(padre, "Asistente Nexcell", ModalityType.MODELESS);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(580, 660);
+        setSize(620, 680);
         setLocationRelativeTo(padre);
         setLayout(new BorderLayout(8, 8));
+
+        if (cliente.guardaHistorial()) {
+            JPanel arriba = new JPanel(new BorderLayout(8, 0));
+            arriba.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
+            comboHistorial.setToolTipText("Conversaciones anteriores");
+            arriba.add(comboHistorial, BorderLayout.CENTER);
+            JPanel botones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+            botones.add(btnNueva);
+            botones.add(btnEliminar);
+            arriba.add(botones, BorderLayout.EAST);
+            add(arriba, BorderLayout.NORTH);
+
+            btnNueva.setToolTipText("Empezar una conversación nueva");
+            btnEliminar.setToolTipText("Eliminar del historial la conversación abierta");
+            btnNueva.addActionListener(e -> nuevaConversacion());
+            btnEliminar.addActionListener(e -> eliminarConversacion());
+            comboHistorial.addActionListener(e -> alElegirConversacion());
+            refrescarCombo();
+        }
 
         configurarPanelChat();
         JScrollPane scroll = new JScrollPane(panelChat);
@@ -74,8 +106,12 @@ public class AsistenteUI extends JDialog {
             agregarError("El asistente no está configurado: falta la variable de entorno NEXCELL_AI_API_KEY.");
             campoEntrada.setEnabled(false);
             btnEnviar.setEnabled(false);
+            comboHistorial.setEnabled(false);
+            btnNueva.setEnabled(false);
+            btnEliminar.setEnabled(false);
         } else {
             SwingUtilities.invokeLater(campoEntrada::requestFocusInWindow);
+            cargarLista();
         }
     }
 
@@ -90,6 +126,8 @@ public class AsistenteUI extends JDialog {
         panelChat.setBackground(color("EditorPane.background", new Color(20, 30, 50)));
     }
 
+    // ---- Enviar ----
+
     private void enviar() {
         final String texto = campoEntrada.getText().trim();
         if (texto.isEmpty()) {
@@ -97,7 +135,7 @@ public class AsistenteUI extends JDialog {
         }
         agregarUsuario(texto);
         campoEntrada.setText("");
-        setOcupado(true);
+        setOcupado(true, "El asistente está escribiendo...");
 
         new SwingWorker<String, Void>() {
             @Override
@@ -109,36 +147,185 @@ public class AsistenteUI extends JDialog {
             protected void done() {
                 try {
                     agregarAsistente(get());
+                    cargarLista(); // la conversación nueva (o su fecha) aparece en el historial
                 } catch (ExecutionException e) {
-                    Throwable causa = e.getCause();
-                    String mensaje = (causa instanceof AsistenteException)
-                            ? causa.getMessage() : "Ocurrió un error inesperado.";
+                    String mensaje = mensajeDe(e);
                     agregarError(mensaje);
                     GestorLogs.registrar(GestorLogs.Nivel.ALERTA, "ASISTENTE", "Consulta fallida: " + mensaje);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } finally {
-                    setOcupado(false);
+                    setOcupado(false, " ");
                     campoEntrada.requestFocusInWindow();
                 }
             }
         }.execute();
     }
 
-    private void setOcupado(boolean ocupado) {
-        campoEntrada.setEnabled(!ocupado);
-        btnEnviar.setEnabled(!ocupado);
-        lblEstado.setText(ocupado ? "El asistente está escribiendo..." : " ");
+    // ---- Historial ----
+
+    /** Pide a la API la lista de conversaciones del usuario y actualiza el selector. */
+    private void cargarLista() {
+        if (!cliente.guardaHistorial() || !cliente.estaConfigurado()) {
+            return;
+        }
+        new SwingWorker<List<Conversacion>, Void>() {
+            @Override
+            protected List<Conversacion> doInBackground() throws Exception {
+                return cliente.listarConversaciones();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    guardadas = get();
+                } catch (ExecutionException e) {
+                    guardadas = new ArrayList<>();
+                    GestorLogs.registrar(GestorLogs.Nivel.ALERTA, "ASISTENTE",
+                            "No se pudo cargar el historial: " + mensajeDe(e));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                refrescarCombo();
+            }
+        }.execute();
     }
 
-    // ---- Armado del historial ----
+    /** Vuelve a llenar el selector y deja marcada la conversación abierta (si está guardada). */
+    private void refrescarCombo() {
+        actualizandoCombo = true;
+        comboHistorial.removeAllItems();
+        comboHistorial.addItem("Historial de conversaciones (" + guardadas.size() + ")");
+        int seleccion = 0;
+        for (int i = 0; i < guardadas.size(); i++) {
+            comboHistorial.addItem(guardadas.get(i).toString());
+            if (guardadas.get(i).id.equals(cliente.getConversationId())) {
+                seleccion = i + 1;
+            }
+        }
+        comboHistorial.setSelectedIndex(seleccion);
+        actualizandoCombo = false;
+    }
+
+    private void alElegirConversacion() {
+        int i = comboHistorial.getSelectedIndex();
+        if (actualizandoCombo || i <= 0 || i > guardadas.size()) {
+            return;
+        }
+        Conversacion elegida = guardadas.get(i - 1);
+        if (elegida.id.equals(cliente.getConversationId())) {
+            return;
+        }
+        setOcupado(true, "Cargando conversación...");
+        new SwingWorker<List<Mensaje>, Void>() {
+            @Override
+            protected List<Mensaje> doInBackground() throws Exception {
+                return cliente.cargarConversacion(elegida.id);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    mostrar(get());
+                } catch (ExecutionException e) {
+                    agregarError(mensajeDe(e));
+                    cargarLista();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    setOcupado(false, " ");
+                    campoEntrada.requestFocusInWindow();
+                }
+            }
+        }.execute();
+    }
+
+    private void nuevaConversacion() {
+        cliente.nuevaConversacion();
+        conversacion.setLength(0);
+        agregarAsistente(SALUDO);
+        refrescarCombo();
+        campoEntrada.requestFocusInWindow();
+    }
+
+    private void eliminarConversacion() {
+        final String id = cliente.getConversationId();
+        if (id == null) {
+            JOptionPane.showMessageDialog(this, "Todavía no hay una conversación guardada para eliminar.",
+                    "Eliminar conversación", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        int r = JOptionPane.showConfirmDialog(this,
+                "¿Eliminar esta conversación del historial?\nNo se puede deshacer.",
+                "Eliminar conversación", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (r != JOptionPane.YES_OPTION) {
+            return;
+        }
+        setOcupado(true, "Eliminando...");
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                cliente.eliminarConversacion(id);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    nuevaConversacion();
+                } catch (ExecutionException e) {
+                    agregarError(mensajeDe(e));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    setOcupado(false, " ");
+                    cargarLista();
+                }
+            }
+        }.execute();
+    }
+
+    /** Reemplaza lo que se ve por los mensajes de una conversación guardada. */
+    private void mostrar(List<Mensaje> mensajes) {
+        conversacion.setLength(0);
+        for (Mensaje m : mensajes) {
+            conversacion.append("user".equals(m.rol) ? htmlUsuario(m.contenido) : htmlAsistente(m.contenido));
+        }
+        renderizar();
+    }
+
+    private static String mensajeDe(ExecutionException e) {
+        Throwable causa = e.getCause();
+        return (causa instanceof AsistenteException) ? causa.getMessage() : "Ocurrió un error inesperado.";
+    }
+
+    private void setOcupado(boolean ocupado, String estado) {
+        campoEntrada.setEnabled(!ocupado);
+        btnEnviar.setEnabled(!ocupado);
+        comboHistorial.setEnabled(!ocupado);
+        btnNueva.setEnabled(!ocupado);
+        btnEliminar.setEnabled(!ocupado);
+        lblEstado.setText(estado);
+    }
+
+    // ---- Armado del historial en pantalla ----
+
+    private static String htmlUsuario(String texto) {
+        return "<p><b style=\"color:" + hex(new Color(255, 120, 30)) + "\">Vos</b><br>" + formatear(texto) + "</p>";
+    }
+
+    private static String htmlAsistente(String texto) {
+        return "<p><b style=\"color:" + hex(new Color(60, 138, 255)) + "\">Asistente</b><br>" + formatear(texto) + "</p>";
+    }
 
     private void agregarUsuario(String texto) {
-        agregar("<p><b style=\"color:" + hex(new Color(255, 120, 30)) + "\">Vos</b><br>" + formatear(texto) + "</p>");
+        agregar(htmlUsuario(texto));
     }
 
     private void agregarAsistente(String texto) {
-        agregar("<p><b style=\"color:" + hex(new Color(60, 138, 255)) + "\">Asistente</b><br>" + formatear(texto) + "</p>");
+        agregar(htmlAsistente(texto));
     }
 
     private void agregarError(String texto) {
@@ -147,6 +334,10 @@ public class AsistenteUI extends JDialog {
 
     private void agregar(String html) {
         conversacion.append(html);
+        renderizar();
+    }
+
+    private void renderizar() {
         panelChat.setText("<html><body>" + conversacion + "</body></html>");
         SwingUtilities.invokeLater(() -> panelChat.setCaretPosition(panelChat.getDocument().getLength()));
     }

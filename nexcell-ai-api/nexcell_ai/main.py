@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from nexcell_ai.api.routes import router as api_router
+from nexcell_ai import historial
 from nexcell_ai.database import get_db_manager
 from nexcell_ai.tenants import get_registro
 from nexcell_ai.webhooks import configure_n8n_from_env
@@ -46,6 +47,12 @@ async def lifespan(app: FastAPI):
         db = await get_db_manager()
         healthy = await db.health_check()
         logger.info(f"🏥 Health check BD: {'OK' if healthy else 'FAIL'}")
+        if healthy:
+            try:
+                await historial.asegurar_tablas(db)
+                logger.info("🗂️ Tablas de historial de conversaciones listas")
+            except Exception:
+                logger.error("No se pudieron crear las tablas de historial", exc_info=True)
     except Exception as e:
         logger.error(f"❌ Error en startup: {e}", exc_info=True)
         # No fallar startup para permitir debug via /health

@@ -584,6 +584,7 @@ public class GerenteController {
     }
 
     private void cerrarSesion() {
+        utilidades.SesionActual.cerrar();
         // Verifica si el gerente quiere confirmar cerrar sesion
         if (vistaPrincipal.pedirConfirmacion("¿Estás seguro que querés salir del panel?", "Cerrar Sesión")) {
             utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "SEGURIDAD", "El Gerente cerró sesión.");

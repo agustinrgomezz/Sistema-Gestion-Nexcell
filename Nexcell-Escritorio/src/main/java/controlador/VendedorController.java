@@ -805,6 +805,7 @@ public class VendedorController {
     }
 
     private void cerrarSesion() {
+        utilidades.SesionActual.cerrar();
         if (vistaPrincipal.confirmarAccion("¿Salir?", "Cerrar")) {
             utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "SEGURIDAD",
                 "El Vendedor '" + vendedorLogueado.getUsername() + "' cerró sesión.");

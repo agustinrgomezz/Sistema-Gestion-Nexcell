@@ -60,6 +60,7 @@ public class LoginController {
                         utilidades.GestorLogs.registrar(utilidades.GestorLogs.Nivel.INFO, "SEGURIDAD",
                                 "El usuario '" + user + "' (" + usuarioAutenticado.getClass().getSimpleName() + ") inició sesión exitosamente.");
 
+                        utilidades.SesionActual.iniciar(usuarioAutenticado.getId());
                         usuarioAutenticado.mostrarInterfaz(em);
                         vista.dispose();
 

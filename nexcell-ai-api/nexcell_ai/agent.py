@@ -10,6 +10,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from openai import AsyncOpenAI
 
+from nexcell_ai import historial
+from nexcell_ai.database import get_db_manager
 from nexcell_ai.tenants import Tenant
 from nexcell_ai.tools import TODAS_LAS_TOOLS, TOOL_FUNCTIONS, TOOL_NAMES
 
@@ -148,15 +150,28 @@ class AgenteNexcell:
         mensaje: str,
         tenant: Tenant,
         conversation_id: str,
+        usuario_id: Optional[int] = None,
     ) -> str:
         """
         Procesa un mensaje y retorna la respuesta del agente.
+        Con usuario_id, la conversación se guarda en la base y se puede retomar tras un reinicio.
         Permite varias rondas de function calling (ej: buscar cliente y luego vender).
         Si el LLM falla antes de ejecutar tools, la excepción se propaga.
         """
+        db = None
+        if usuario_id is not None:
+            db = await get_db_manager()
+            if (tenant.id, conversation_id) not in self._conversations:
+                # Conversación que no está en memoria (la API se reinició): se retoma desde la base
+                previos = await historial.cargar_mensajes(db, tenant.id, conversation_id)
+                if previos:
+                    sistema = {"role": "system", "content": tenant.system_prompt or self.default_system_prompt}
+                    self._guardar(tenant, conversation_id, [sistema] + previos)
+
         # Se trabaja sobre una copia: si algo falla, el historial no queda a medias
         history = list(self._get_history(tenant, conversation_id))
-        history.append({"role": "user", "content": mensaje})
+        mensaje_usuario = {"role": "user", "content": mensaje}
+        history.append(mensaje_usuario)
         history = self._trim_history(history)
         ejecuto_tools = False
         tools = self._tools_del_tenant(tenant)
@@ -217,6 +232,11 @@ class AgenteNexcell:
             aviso = ("⚠️ Se ejecutaron operaciones pero no pude generar la respuesta. "
                      "Verificá el resultado antes de repetir el pedido.")
             history.append({"role": "assistant", "content": aviso})
+
+        if db is not None:
+            # Solo los mensajes de este turno: desde la pregunta del usuario en adelante
+            inicio = next(i for i in range(len(history) - 1, -1, -1) if history[i] is mensaje_usuario)
+            await historial.guardar_turno(db, tenant.id, conversation_id, usuario_id, history[inicio:])
 
         self._guardar(tenant, conversation_id, self._trim_history(history))
         return history[-1]["content"]
