@@ -1,44 +1,24 @@
 @echo off
 REM ============================================
-REM Inicia API Nexcell localmente (venv) - Windows Batch
-REM Requiere: Docker corriendo con docker-compose.simple.yml
+REM Inicia la API Nexcell en Windows (venv local, con recarga automatica).
+REM La configuracion (DB, claves, puerto de MySQL) sale del archivo .env:
+REM la API lo lee sola, este script ya no toca ninguna variable.
+REM Requiere: MySQL encendido y el archivo .env creado (copiar .env.example).
 REM ============================================
 
-echo  Cargando variables de entorno...
-
-REM Cargar .env si existe
-if exist .env (
-    for /f "tokens=1,* delims==" %%A in ('type .env ^| findstr /R /V "^#" ^| findstr "="') do (
-        set "%%A=%%B"
-    )
-    echo  Variables cargadas desde .env
+if not exist .env (
+    echo ERROR: falta el archivo .env. Copia .env.example como .env y completalo.
+    exit /b 1
 )
 
-REM Overrides para desarrollo local
-set DB_HOST=localhost
-set DB_PORT=3306
-set DB_NAME=nexcell_db
-set DB_USER=root
-set ENVIRONMENT=development
-set LOG_LEVEL=DEBUG
-
-echo.
-echo  Configuración local:
-echo   DB: %DB_HOST%:%DB_PORT%/%DB_NAME%
-echo   n8n: %N8N_WEBHOOK_URL%
-echo.
-
-REM Activar venv
 if exist .\venv\Scripts\activate.bat (
-    echo  Activando venv...
     call .\venv\Scripts\activate.bat
 ) else (
-    echo ⚠️ Venv no encontrado en .\venv
+    echo AVISO: no se encontro el venv en .\venv ^(py -m venv venv^)
 )
 
 echo.
-echo  Iniciando API en http://localhost:8000 (hot-reload activado)
-echo  Swagger: http://localhost:8000/docs
+echo Iniciando API en http://localhost:8000  ^(Swagger: /docs^)
 echo.
 
 python -m uvicorn nexcell_ai.main:app --host 0.0.0.0 --port 8000 --reload

@@ -18,8 +18,9 @@ import java.util.regex.Pattern;
 
 /**
  * Ventana de chat con el asistente de IA de Nexcell (solo consultas).
- * Al abrirla empieza una conversación nueva. Las conversaciones se guardan a nombre del usuario
- * que inició sesión y se pueden retomar o eliminar desde el selector "Historial".
+ * Las conversaciones se guardan a nombre del usuario que inició sesión. Al abrir la ventana se
+ * retoma la última conversación (como en un chat de mensajería); con "Nueva" se empieza otra y la
+ * anterior queda en el selector "Historial", desde donde se puede retomar o eliminar.
  */
 public class AsistenteUI extends JDialog {
 
@@ -40,6 +41,8 @@ public class AsistenteUI extends JDialog {
     private final JButton btnEliminar = new JButton("Eliminar");
     private List<Conversacion> guardadas = new ArrayList<>();
     private boolean actualizandoCombo = false;
+    private boolean primeraCarga = true;      // la retoma automática ocurre solo al abrir la ventana
+    private boolean huboInteraccion = false;  // si el usuario ya escribió o eligió algo, no se pisa su pantalla
 
     /** Botón listo para agregar a cualquier pantalla: abre (o trae al frente) el asistente. */
     public static JButton crearBoton(Window padre) {
@@ -133,6 +136,7 @@ public class AsistenteUI extends JDialog {
         if (texto.isEmpty()) {
             return;
         }
+        huboInteraccion = true;
         agregarUsuario(texto);
         campoEntrada.setText("");
         setOcupado(true, "El asistente está escribiendo...");
@@ -188,6 +192,12 @@ public class AsistenteUI extends JDialog {
                     return;
                 }
                 refrescarCombo();
+                if (primeraCarga) {
+                    primeraCarga = false;
+                    if (!huboInteraccion && !guardadas.isEmpty()) {
+                        abrirConversacion(guardadas.get(0)); // la más reciente
+                    }
+                }
             }
         }.execute();
     }
@@ -217,6 +227,12 @@ public class AsistenteUI extends JDialog {
         if (elegida.id.equals(cliente.getConversationId())) {
             return;
         }
+        huboInteraccion = true;
+        abrirConversacion(elegida);
+    }
+
+    /** Trae una conversación guardada, la muestra y deja el chat listo para seguirla. */
+    private void abrirConversacion(Conversacion elegida) {
         setOcupado(true, "Cargando conversación...");
         new SwingWorker<List<Mensaje>, Void>() {
             @Override
@@ -228,6 +244,7 @@ public class AsistenteUI extends JDialog {
             protected void done() {
                 try {
                     mostrar(get());
+                    refrescarCombo(); // deja marcada la conversación abierta
                 } catch (ExecutionException e) {
                     agregarError(mensajeDe(e));
                     cargarLista();
@@ -242,6 +259,7 @@ public class AsistenteUI extends JDialog {
     }
 
     private void nuevaConversacion() {
+        huboInteraccion = true;
         cliente.nuevaConversacion();
         conversacion.setLength(0);
         agregarAsistente(SALUDO);
