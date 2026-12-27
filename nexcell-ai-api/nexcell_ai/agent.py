@@ -10,8 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from openai import AsyncOpenAI
 
-from nexcell_ai import historial
-from nexcell_ai.database import get_db_manager
+from nexcell_ai.conversaciones import AlmacenConversaciones, get_almacen
 from nexcell_ai.tenants import Tenant
 from nexcell_ai.tools import TODAS_LAS_TOOLS, TOOL_FUNCTIONS, TOOL_NAMES
 
@@ -24,6 +23,7 @@ AVISO_SIN_TOOLS = (
 )
 MENSAJE_RESPUESTA_VACIA = "No pude armar una respuesta. ¿Podés reformular la pregunta?"
 MAX_CONVERSACIONES = 1000  # tope en memoria; al superarlo se descarta la menos usada
+MAX_MENSAJES_CARGADOS = 60  # al retomar una conversación guardada, se leen los últimos N mensajes
 
 
 class AgenteNexcell:
@@ -41,6 +41,7 @@ class AgenteNexcell:
         base_url: Optional[str] = None,
         model: Optional[str] = None,
         system_prompt: Optional[str] = None,
+        almacen: Optional[AlmacenConversaciones] = None,
     ):
         self.api_key = api_key or os.getenv("GROQ_API_KEY")
         self.base_url = base_url or "https://api.groq.com/openai/v1"
@@ -51,7 +52,9 @@ class AgenteNexcell:
 
         self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
 
-        # Historiales por (tenant_id, conversation_id), en memoria (Iteración 4: persistirlos)
+        # Si hay almacén, la base de datos es la fuente de verdad y la memoria queda como
+        # caché de respaldo (por si la base falla). Sin almacén, todo vive en memoria.
+        self.almacen = almacen
         self._conversations: "OrderedDict[Tuple[str, str], List[Dict[str, Any]]]" = OrderedDict()
 
         # Prompt sistema por defecto
@@ -76,13 +79,27 @@ class AgenteNexcell:
             "10. Si faltan datos para una venta (cliente, producto o cantidad), pídelos antes de usar 'crear_venta'."
         )
 
+    def _mensaje_sistema(self, tenant: Tenant) -> Dict[str, Any]:
+        return {"role": "system", "content": tenant.system_prompt or self.default_system_prompt}
+
     def _get_history(self, tenant: Tenant, conversation_id: str) -> List[Dict[str, Any]]:
-        """Obtiene el historial de (tenant, conversation_id), o arma uno nuevo (sin guardarlo)."""
+        """Historial en memoria de (tenant, conversation_id), o uno nuevo (sin guardarlo)."""
         clave = (tenant.id, conversation_id)
         if clave in self._conversations:
             self._conversations.move_to_end(clave)
             return self._conversations[clave]
-        return [{"role": "system", "content": tenant.system_prompt or self.default_system_prompt}]
+        return [self._mensaje_sistema(tenant)]
+
+    async def _historial_inicial(self, tenant: Tenant, conversation_id: str) -> List[Dict[str, Any]]:
+        """Historial para atender un pedido: primero la base de datos, y si no hay, la memoria."""
+        if self.almacen is not None:
+            try:
+                previos = await self.almacen.cargar(tenant.id, conversation_id, MAX_MENSAJES_CARGADOS)
+                if previos:
+                    return self._trim_history([self._mensaje_sistema(tenant)] + previos)
+            except Exception:
+                logger.exception("No se pudo leer la conversación de la base; se usa la memoria")
+        return self._get_history(tenant, conversation_id)
 
     def _guardar(self, tenant: Tenant, conversation_id: str, history: List[Dict[str, Any]]) -> None:
         clave = (tenant.id, conversation_id)
@@ -150,29 +167,17 @@ class AgenteNexcell:
         mensaje: str,
         tenant: Tenant,
         conversation_id: str,
-        usuario_id: Optional[int] = None,
     ) -> str:
         """
         Procesa un mensaje y retorna la respuesta del agente.
-        Con usuario_id, la conversación se guarda en la base y se puede retomar tras un reinicio.
         Permite varias rondas de function calling (ej: buscar cliente y luego vender).
         Si el LLM falla antes de ejecutar tools, la excepción se propaga.
         """
-        db = None
-        if usuario_id is not None:
-            db = await get_db_manager()
-            if (tenant.id, conversation_id) not in self._conversations:
-                # Conversación que no está en memoria (la API se reinició): se retoma desde la base
-                previos = await historial.cargar_mensajes(db, tenant.id, conversation_id)
-                if previos:
-                    sistema = {"role": "system", "content": tenant.system_prompt or self.default_system_prompt}
-                    self._guardar(tenant, conversation_id, [sistema] + previos)
-
         # Se trabaja sobre una copia: si algo falla, el historial no queda a medias
-        history = list(self._get_history(tenant, conversation_id))
-        mensaje_usuario = {"role": "user", "content": mensaje}
-        history.append(mensaje_usuario)
+        history = list(await self._historial_inicial(tenant, conversation_id))
+        history.append({"role": "user", "content": mensaje})
         history = self._trim_history(history)
+        inicio_turno = len(history) - 1  # desde acá son los mensajes nuevos de este turno
         ejecuto_tools = False
         tools = self._tools_del_tenant(tenant)
 
@@ -233,22 +238,43 @@ class AgenteNexcell:
                      "Verificá el resultado antes de repetir el pedido.")
             history.append({"role": "assistant", "content": aviso})
 
-        if db is not None:
-            # Solo los mensajes de este turno: desde la pregunta del usuario en adelante
-            inicio = next(i for i in range(len(history) - 1, -1, -1) if history[i] is mensaje_usuario)
-            await historial.guardar_turno(db, tenant.id, conversation_id, usuario_id, history[inicio:])
-
         self._guardar(tenant, conversation_id, self._trim_history(history))
+        if self.almacen is not None:
+            try:
+                await self.almacen.agregar(tenant.id, conversation_id, history[inicio_turno:])
+            except Exception:
+                # La respuesta ya está lista: un fallo de la base no debe perderla
+                logger.exception("No se pudo guardar la conversación en la base de datos")
         return history[-1]["content"]
 
-    def limpiar_historial(self, tenant: Tenant, conversation_id: str) -> bool:
-        """Limpia el historial de una conversación del tenant."""
-        return self._conversations.pop((tenant.id, conversation_id), None) is not None
+    async def limpiar_historial(self, tenant: Tenant, conversation_id: str) -> bool:
+        """Borra una conversación del tenant (memoria y base de datos)."""
+        en_memoria = self._conversations.pop((tenant.id, conversation_id), None) is not None
+        en_bd = False
+        if self.almacen is not None:
+            # Si falla, se deja propagar: no hay que decir "borrada" si los datos siguen en la base
+            en_bd = await self.almacen.eliminar(tenant.id, conversation_id)
+        return en_memoria or en_bd
 
-    def obtener_historial(self, tenant: Tenant, conversation_id: str) -> List[Dict[str, Any]]:
-        """Retorna el historial actual del tenant (sin el system prompt)."""
+    async def obtener_historial(self, tenant: Tenant, conversation_id: str) -> List[Dict[str, Any]]:
+        """Mensajes de la conversación (sin el system prompt). Con base de datos: la transcripción completa."""
+        if self.almacen is not None:
+            try:
+                guardados = await self.almacen.cargar(tenant.id, conversation_id, 500)
+                if guardados:
+                    return guardados
+            except Exception:
+                logger.exception("No se pudo leer la conversación de la base; se usa la memoria")
         history = self._conversations.get((tenant.id, conversation_id), [])
         return history[1:] if history else []  # Excluir system prompt
+
+    async def listar_conversaciones(self, tenant: Tenant, limite: int = 50) -> List[Dict[str, Any]]:
+        """Conversaciones del tenant, las más recientes primero."""
+        if self.almacen is not None:
+            return await self.almacen.listar(tenant.id, limite)
+        propias = [(cid, h) for (tid, cid), h in self._conversations.items() if tid == tenant.id]
+        return [{"conversation_id": cid, "creada_en": None, "actualizada_en": None, "mensajes": len(h) - 1}
+                for cid, h in reversed(propias)][:limite]
 
     async def health_check_llm(self) -> bool:
         """Verifica el LLM. Consume tokens: no usar en healthchecks periódicos."""
@@ -272,5 +298,5 @@ async def get_agente() -> AgenteNexcell:
     """Dependency para FastAPI - retorna agente global."""
     global agente_global
     if agente_global is None:
-        agente_global = AgenteNexcell()
+        agente_global = AgenteNexcell(almacen=get_almacen())
     return agente_global

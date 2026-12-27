@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from nexcell_ai.api.routes import router as api_router
+from nexcell_ai.conversaciones import dias_de_retencion, get_almacen
 from nexcell_ai.database import get_db_manager
 from nexcell_ai.tenants import get_registro
 from nexcell_ai.webhooks import configure_n8n_from_env
@@ -54,6 +55,16 @@ async def lifespan(app: FastAPI):
         db = await get_db_manager()
         healthy = await db.health_check()
         logger.info(f"🏥 Health check BD: {'OK' if healthy else 'FAIL'}")
+        almacen = get_almacen()
+        if healthy and almacen is not None:
+            try:
+                await almacen.asegurar_esquema()
+                borradas = await almacen.purgar(dias_de_retencion())
+                if borradas:
+                    logger.info(f"🧹 Conversaciones viejas borradas: {borradas}")
+            except Exception:
+                # Sin esto la API igual funciona (las conversaciones quedan en memoria)
+                logger.exception("No se pudo preparar el almacén de conversaciones")
     except Exception as e:
         logger.error(f"❌ Error en startup: {e}", exc_info=True)
         # No fallar startup para permitir debug via /health

@@ -50,14 +50,14 @@ async def test_varias_rondas_de_tools(db):
 async def test_tool_desconocida_recibe_respuesta():
     agente = agente_con(respuesta(tool="no_existe"), respuesta("ok"))
     await agente.procesar_mensaje("hola", T, "c1")
-    assert [m["role"] for m in agente.obtener_historial(T, "c1")] == ["user", "assistant", "tool", "assistant"]
+    assert [m["role"] for m in await agente.obtener_historial(T, "c1")] == ["user", "assistant", "tool", "assistant"]
 
 
 async def test_fallo_del_llm_no_ensucia_historial():
     agente = agente_con(RuntimeError("caído"))
     with pytest.raises(RuntimeError):
         await agente.procesar_mensaje("hola", T, "c1")
-    assert agente.obtener_historial(T, "c1") == []
+    assert await agente.obtener_historial(T, "c1") == []
 
 
 def test_recorte_empieza_en_usuario():
@@ -87,4 +87,4 @@ async def test_ultima_ronda_no_ofrece_tools(db):
     assert "tools" not in llamadas[5] and "tool_choice" not in llamadas[5]
     assert llamadas[5]["messages"][-1]["role"] == "system"
     # El aviso es solo para esa llamada: no queda en el historial guardado
-    assert all(m["role"] != "system" for m in agente.obtener_historial(T, "c1"))
+    assert all(m["role"] != "system" for m in await agente.obtener_historial(T, "c1"))

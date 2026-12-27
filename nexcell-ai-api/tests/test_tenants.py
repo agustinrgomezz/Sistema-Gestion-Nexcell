@@ -26,11 +26,14 @@ class AgenteFalso:
         self.real._guardar(tenant, cid, [{"role": "system", "content": "s"}, {"role": "user", "content": mensaje}])
         return "ok"
 
-    def limpiar_historial(self, tenant, cid):
-        return self.real.limpiar_historial(tenant, cid)
+    async def limpiar_historial(self, tenant, cid):
+        return await self.real.limpiar_historial(tenant, cid)
 
-    def obtener_historial(self, tenant, cid):
-        return self.real.obtener_historial(tenant, cid)
+    async def obtener_historial(self, tenant, cid):
+        return await self.real.obtener_historial(tenant, cid)
+
+    async def listar_conversaciones(self, tenant, limite=50):
+        return await self.real.listar_conversaciones(tenant, limite)
 
 
 @pytest.fixture
@@ -51,7 +54,7 @@ def con_clave(clave):
 
 @pytest.mark.parametrize("metodo,ruta", [
     ("post", "/api/v1/chat"), ("get", "/api/v1/stats"), ("get", "/api/v1/health/llm"),
-    ("get", "/api/v1/conversations/x"), ("delete", "/api/v1/conversations/x"),
+    ("get", "/api/v1/conversations/x"), ("delete", "/api/v1/conversations/x"), ("get", "/api/v1/conversations"),
 ])
 def test_sin_clave_es_401(cliente, metodo, ruta):
     r = getattr(cliente, metodo)(ruta, **({"json": {"mensaje": "hola"}} if metodo == "post" else {}))
@@ -147,7 +150,7 @@ async def test_tools_ofrecidas_y_ejecutadas_segun_tenant(db):
 
     assert ofrecidas[0] == ["consultar_stock"]
     assert await db.execute_scalar("SELECT COUNT(*) FROM ventas") == 0
-    historial = agente.obtener_historial(sin_ventas, "c1")
+    historial = await agente.obtener_historial(sin_ventas, "c1")
     assert "no está disponible" in [m for m in historial if m["role"] == "tool"][0]["content"]
 
 

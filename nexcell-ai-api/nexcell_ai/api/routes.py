@@ -6,7 +6,7 @@ import re
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from nexcell_ai.agent import AgenteNexcell, get_agente
@@ -142,6 +142,19 @@ async def get_stats(
         raise HTTPException(status_code=500, detail="Error obteniendo estadísticas")
 
 
+@router.get("/conversations")
+async def list_conversations(
+    limit: int = Query(50, ge=1, le=200),
+    tenant: Tenant = Depends(tenant_actual),
+    agente: AgenteNexcell = Depends(get_agente)
+):
+    """
+    Lista las conversaciones del tenant, las más recientes primero.
+    """
+    conversaciones = await agente.listar_conversaciones(tenant, limit)
+    return {"conversations": conversaciones, "count": len(conversaciones)}
+
+
 @router.delete("/conversations/{conversation_id}")
 async def delete_conversation(
     conversation_id: str,
@@ -151,7 +164,7 @@ async def delete_conversation(
     """
     Limpia el historial de una conversación específica.
     """
-    deleted = agente.limpiar_historial(tenant, _validar_cid(conversation_id))
+    deleted = await agente.limpiar_historial(tenant, _validar_cid(conversation_id))
     if deleted:
         return {"message": f"Historial de conversación '{conversation_id}' eliminado"}
     else:
@@ -167,5 +180,5 @@ async def get_conversation(
     """
     Obtiene el historial de una conversación (sin system prompt).
     """
-    history = agente.obtener_historial(tenant, _validar_cid(conversation_id))
+    history = await agente.obtener_historial(tenant, _validar_cid(conversation_id))
     return {"conversation_id": conversation_id, "messages": history, "count": len(history)}
