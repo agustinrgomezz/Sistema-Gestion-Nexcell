@@ -6,9 +6,10 @@ import re
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from nexcell_ai import historial
 from nexcell_ai.agent import AgenteNexcell, get_agente
 from nexcell_ai.database import DatabaseManager, get_db_manager
 from nexcell_ai.seguridad import tenant_actual
@@ -29,6 +30,20 @@ def _validar_cid(conversation_id: str) -> str:
             detail="conversation_id inválido (1 a 64 caracteres: letras, números, _ o -)",
         )
     return conversation_id
+
+
+async def _validar_usuario(db: DatabaseManager, usuario_id: int) -> int:
+    """El usuario que declara el cliente (X-Usuario-ID) tiene que existir y estar activo."""
+    if not await historial.usuario_activo(db, usuario_id):
+        raise HTTPException(status_code=400, detail="X-Usuario-ID inválido: el usuario no existe o está inactivo")
+    return usuario_id
+
+
+async def _exigir_duenio(db: DatabaseManager, tenant: Tenant, cid: str, usuario_id: int) -> None:
+    """Cada usuario solo accede a sus conversaciones. Si es de otro, responde igual que si no existiera."""
+    dueno = await historial.duenio(db, tenant.id, cid)
+    if dueno is None or dueno != usuario_id:
+        raise HTTPException(status_code=404, detail="Conversación no encontrada")
 
 
 # --- Modelos Pydantic v2 ---
@@ -63,8 +78,10 @@ class StatsResponse(BaseModel):
 async def chat(
     request: ChatRequest,
     conversation_id: Optional[str] = Header(None, alias="X-Conversation-ID"),
+    usuario_id: Optional[int] = Header(None, alias="X-Usuario-ID"),
     tenant: Tenant = Depends(tenant_actual),
-    agente: AgenteNexcell = Depends(get_agente)
+    agente: AgenteNexcell = Depends(get_agente),
+    db: DatabaseManager = Depends(get_db_manager),
 ):
     """
     Endpoint principal de chat con Function Calling.
@@ -73,13 +90,25 @@ async def chat(
     - X-API-Key: Obligatorio.
     - X-Conversation-ID: Opcional. Mantiene contexto entre requests.
       Si no se proporciona, se genera uno nuevo y se devuelve en la respuesta.
+    - X-Usuario-ID: Opcional. Si se envía, la conversación queda guardada en la base a nombre de
+      ese usuario y se puede listar y retomar. Solo el dueño accede a ella.
     """
     cid = _validar_cid(conversation_id) if conversation_id else uuid.uuid4().hex
+
+    if usuario_id is not None:
+        await _validar_usuario(db, usuario_id)
+        if conversation_id:
+            dueno = await historial.duenio(db, tenant.id, cid)
+            if dueno is not None and dueno != usuario_id:
+                raise HTTPException(status_code=404, detail="Conversación no encontrada")
 
     logger.info(f"💬 Chat [{tenant.id}/{cid}]: {len(request.mensaje)} caracteres")
 
     try:
-        respuesta = await agente.procesar_mensaje(request.mensaje, tenant, cid)
+        if usuario_id is not None:
+            respuesta = await agente.procesar_mensaje(request.mensaje, tenant, cid, usuario_id=usuario_id)
+        else:
+            respuesta = await agente.procesar_mensaje(request.mensaje, tenant, cid)
         return ChatResponse(respuesta=respuesta, conversation_id=cid)
 
     except Exception as e:
@@ -144,41 +173,59 @@ async def get_stats(
 
 @router.get("/conversations")
 async def list_conversations(
-    limit: int = Query(50, ge=1, le=200),
+    usuario_id: Optional[int] = Header(None, alias="X-Usuario-ID"),
     tenant: Tenant = Depends(tenant_actual),
-    agente: AgenteNexcell = Depends(get_agente)
+    db: DatabaseManager = Depends(get_db_manager),
 ):
-    """
-    Lista las conversaciones del tenant, las más recientes primero.
-    """
-    conversaciones = await agente.listar_conversaciones(tenant, limit)
+    """Conversaciones guardadas del usuario (las más recientes primero). Requiere X-Usuario-ID."""
+    if usuario_id is None:
+        raise HTTPException(status_code=400, detail="Falta el header X-Usuario-ID")
+    await _validar_usuario(db, usuario_id)
+    conversaciones = await historial.listar(db, tenant.id, usuario_id)
     return {"conversations": conversaciones, "count": len(conversaciones)}
 
 
 @router.delete("/conversations/{conversation_id}")
 async def delete_conversation(
     conversation_id: str,
+    usuario_id: Optional[int] = Header(None, alias="X-Usuario-ID"),
     tenant: Tenant = Depends(tenant_actual),
-    agente: AgenteNexcell = Depends(get_agente)
+    agente: AgenteNexcell = Depends(get_agente),
+    db: DatabaseManager = Depends(get_db_manager),
 ):
     """
-    Limpia el historial de una conversación específica.
+    Elimina una conversación. Con X-Usuario-ID borra la guardada en la base (solo si es del usuario);
+    sin él, limpia la de memoria.
     """
-    deleted = await agente.limpiar_historial(tenant, _validar_cid(conversation_id))
-    if deleted:
+    cid = _validar_cid(conversation_id)
+    if usuario_id is not None:
+        await _validar_usuario(db, usuario_id)
+        await _exigir_duenio(db, tenant, cid, usuario_id)
+        await historial.borrar(db, tenant.id, cid)
+        agente.limpiar_historial(tenant, cid)
         return {"message": f"Historial de conversación '{conversation_id}' eliminado"}
-    else:
-        raise HTTPException(status_code=404, detail="Conversación no encontrada")
+    if agente.limpiar_historial(tenant, cid):
+        return {"message": f"Historial de conversación '{conversation_id}' eliminado"}
+    raise HTTPException(status_code=404, detail="Conversación no encontrada")
 
 
 @router.get("/conversations/{conversation_id}")
 async def get_conversation(
     conversation_id: str,
+    usuario_id: Optional[int] = Header(None, alias="X-Usuario-ID"),
     tenant: Tenant = Depends(tenant_actual),
-    agente: AgenteNexcell = Depends(get_agente)
+    agente: AgenteNexcell = Depends(get_agente),
+    db: DatabaseManager = Depends(get_db_manager),
 ):
     """
-    Obtiene el historial de una conversación (sin system prompt).
+    Mensajes de una conversación (sin system prompt). Con X-Usuario-ID lee la guardada en la base
+    (solo si es del usuario) y devuelve lo que ve el usuario: sus preguntas y las respuestas.
     """
-    history = await agente.obtener_historial(tenant, _validar_cid(conversation_id))
+    cid = _validar_cid(conversation_id)
+    if usuario_id is not None:
+        await _validar_usuario(db, usuario_id)
+        await _exigir_duenio(db, tenant, cid, usuario_id)
+        history = await historial.mensajes_visibles(db, tenant.id, cid)
+    else:
+        history = agente.obtener_historial(tenant, cid)
     return {"conversation_id": conversation_id, "messages": history, "count": len(history)}
